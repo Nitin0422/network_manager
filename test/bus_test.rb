@@ -18,6 +18,28 @@ class BusTest < Minitest::Test
       raise error if error
       reply
     end
+
+    # Exact mode: yields a received-style reply carrying raw bytes.
+    attr_accessor :exact_reply
+
+    def send_sync(message)
+      @messages << message
+      yield exact_reply
+    end
+  end
+
+  # Builds a reply as it would arrive on a Bus connection: marshalled bytes,
+  # read back through RawCapture.
+  def received(signature, *values)
+    reply = DBus::Message.new(DBus::Message::METHOD_RETURN)
+    reply.reply_serial = 1
+    reply.sender = ":1.1"
+    DBus::Type::Parser.new(signature).parse.zip(values).each { |t, v| reply.add_param(t, v) }
+    queue = Object.new
+    queue.instance_variable_set(:@buffer, reply.marshall)
+    queue.singleton_class.prepend(NetworkManager::Bus::RawCapture)
+    queue.singleton_class.define_method(:message_from_buffer_nonblock) { nil } # replaced by RawCapture
+    queue.message_from_buffer_nonblock
   end
 
   # Params of an outgoing ruby-dbus message are [type, value] pairs.
@@ -98,6 +120,37 @@ class BusTest < Minitest::Test
       NetworkManager::Bus.new(connection_factory: -> { raise Errno::ENOENT, "/run/dbus/system_bus_socket" })
     end
     assert_match(/system bus/, error.message)
+  end
+
+  def test_raw_capture_keeps_bytes_and_consumes_buffer
+    message = received("u", 7)
+    assert_instance_of DBus::Message, message
+    assert_equal [7], message.params
+    refute_nil message.instance_variable_get(:@nmrb_raw)
+  end
+
+  def test_exact_params_keep_dbus_types
+    message = received("a{sv}", {"n" => DBus::Data::Variant.new(5, member_type: "t")})
+    params = NetworkManager::Bus.exact_params(message)
+    entry = params.first.exact_value.first.exact_value
+    assert_equal "n", entry.first.value
+    assert_equal "t", entry.last.member_type.to_s
+  end
+
+  def test_exact_params_need_raw_bytes
+    assert_raises(NetworkManager::Error) { NetworkManager::Bus.exact_params(DBus::Message.new) }
+  end
+
+  def test_exact_call_returns_typed_params
+    @conn.exact_reply = received("t", 9)
+    params = @bus.call("/p", "org.example.I", "M", exact: true)
+    assert_instance_of DBus::Data::UInt64, params.first
+    assert_equal 9, params.first.value
+  end
+
+  def test_exact_call_translates_errors
+    @conn.exact_reply = DBus::Error.new("denied", "org.freedesktop.NetworkManager.PermissionDenied")
+    assert_raises(NetworkManager::PermissionDenied) { @bus.call("/p", "org.example.I", "M", exact: true) }
   end
 
   def test_has_its_own_property_cache

@@ -1,0 +1,105 @@
+# frozen_string_literal: true
+
+require "dbus"
+
+module NetworkManager
+  # The gem's D-Bus transport for method calls and property access.
+  #
+  # Owns one dedicated system-bus connection (never ruby-dbus's shared
+  # +SystemBus.instance+). Calls from any number of threads are serialised in
+  # arrival order. Signals are received on a separate connection owned by the
+  # event loop, as described in docs/decisions/0001-threading.md.
+  #
+  # Messages are built with explicit D-Bus signatures, so no introspection
+  # round-trips are needed and argument types are exact.
+  #
+  # @api private
+  class Bus
+    SERVICE = "org.freedesktop.NetworkManager"
+    PROPERTIES = "org.freedesktop.DBus.Properties"
+    DBUS_SERVICE = "org.freedesktop.DBus"
+    DBUS_PATH = "/org/freedesktop/DBus"
+
+    # @return [PropertyCache]
+    attr_reader :property_cache
+
+    # @param connection_factory [#call] returns a connected ruby-dbus BusConnection
+    # @raise [DaemonUnavailable] if the system bus cannot be reached
+    def initialize(connection_factory: -> { DBus::ASystemBus.new })
+      @connection = connect(connection_factory)
+      @lock = FairLock.new
+      @property_cache = PropertyCache.new
+    end
+
+    # Calls a D-Bus method and returns its out parameters.
+    #
+    # @param path [String] object path
+    # @param interface [String]
+    # @param member [String] method name
+    # @param signature [String] D-Bus signature of +args+, e.g. "ss"
+    # @param args [Array] arguments matching +signature+
+    # @param destination [String] bus name of the peer
+    # @return [Array] the method's out parameters
+    # @raise [NetworkManager::Error] translated D-Bus errors
+    def call(path, interface, member, signature = "", *args, destination: SERVICE)
+      message = build_message(path, interface, member, signature, args, destination)
+      @lock.synchronize { @connection.send_sync_or_async(message) }
+    rescue DBus::Error => e
+      raise Errors.translate(e)
+    rescue EOFError, SystemCallError => e
+      raise DaemonUnavailable, "lost connection to the system bus: #{e.message}"
+    end
+
+    # @return [Object] the value of one property
+    def get_property(path, interface, name)
+      call(path, PROPERTIES, "Get", "ss", interface, name).first
+    end
+
+    # @return [Hash{String => Object}] all properties of +interface+ on +path+
+    def get_all_properties(path, interface)
+      call(path, PROPERTIES, "GetAll", "s", interface).first
+    end
+
+    # @param signature [String] D-Bus type of +value+, e.g. "b"
+    def set_property(path, interface, name, signature, value)
+      call(path, PROPERTIES, "Set", "ssv", interface, name, DBus::Data::Variant.new(value, member_type: signature))
+      nil
+    end
+
+    # @param name [String] a bus name
+    # @return [Boolean] whether a process currently owns +name+
+    def name_has_owner?(name)
+      call(DBUS_PATH, DBUS_SERVICE, "NameHasOwner", "s", name, destination: DBUS_SERVICE).first
+    end
+
+    # Closes the connection. The bus can't be used afterwards.
+    def close
+      @connection.message_queue.socket.close
+    rescue IOError, SystemCallError, NoMethodError
+      nil
+    end
+
+    private
+
+    def connect(factory)
+      factory.call
+    rescue SystemCallError, IOError, DBus::Error, DBus::Connection::NameRequestError => e
+      raise DaemonUnavailable, "cannot connect to the D-Bus system bus: #{e.message}"
+    end
+
+    def build_message(path, interface, member, signature, args, destination)
+      types = DBus::Type::Parser.new(signature).parse
+      unless types.size == args.size
+        raise ArgumentError, "signature #{signature.inspect} expects #{types.size} arguments, got #{args.size}"
+      end
+
+      DBus::Message.new(DBus::Message::METHOD_CALL).tap do |m|
+        m.path = path
+        m.interface = interface
+        m.member = member
+        m.destination = destination
+        types.zip(args).each { |type, arg| m.add_param(type, arg) }
+      end
+    end
+  end
+end

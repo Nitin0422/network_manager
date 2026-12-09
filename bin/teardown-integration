@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Undo bin/setup-integration. Safe to run repeatedly or after a partial setup.
+#
+#   sudo bin/teardown-integration
+set -uo pipefail
+
+STATE_DIR=/run/nmrb-test
+POLKIT_RULE=/etc/polkit-1/rules.d/49-nmrb-test.rules
+NM_CONF=/etc/NetworkManager/conf.d/99-nmrb-test.conf
+
+[[ $EUID -eq 0 ]] || { echo "teardown-integration: must run as root" >&2; exit 1; }
+
+echo "==> Stopping hostapd"
+for pidfile in "$STATE_DIR"/hostapd-*.pid; do
+  [[ -f $pidfile ]] && kill "$(cat "$pidfile")" 2>/dev/null
+done
+
+echo "==> Deleting nmrb-test-* profiles and any profile bound to an nmrb-* device"
+nmcli -g UUID connection show 2>/dev/null |
+  while IFS= read -r uuid; do
+    name="$(nmcli -g connection.id connection show uuid "$uuid" 2>/dev/null)"
+    ifname="$(nmcli -g connection.interface-name connection show uuid "$uuid" 2>/dev/null)"
+    if [[ $name == nmrb-test-* || $ifname == nmrb-* ]]; then
+      nmcli connection delete uuid "$uuid" >/dev/null
+    fi
+  done
+
+echo "==> Removing simulated Wi-Fi radios and test links"
+sleep 0.5 # let hostapd release its radios
+lsmod | grep -q '^mac80211_hwsim' && rmmod mac80211_hwsim
+ip link del nmrb-dummy0 2>/dev/null
+ip link del nmrb-veth0 2>/dev/null
+
+echo "==> Removing NetworkManager drop-in and polkit rule"
+if [[ -f $NM_CONF ]]; then
+  rm -f "$NM_CONF"
+  nmcli general reload conf
+fi
+rm -f "$POLKIT_RULE"
+rm -rf "$STATE_DIR"
+
+echo "==> Done"

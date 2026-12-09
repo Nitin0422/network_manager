@@ -8,7 +8,17 @@ require_relative "network_manager/fair_lock"
 require_relative "network_manager/property_cache"
 require_relative "network_manager/bus"
 require_relative "network_manager/dbus_object"
+require_relative "network_manager/client"
 
 # Idiomatic Ruby interface to Linux NetworkManager over its D-Bus API.
+#
+#   nm = NetworkManager.connect
+#   nm.version # => "1.46.0"
 module NetworkManager
+  # Connects to NetworkManager on the system bus.
+  # @see Client.connect
+  # @return [Client]
+  def self.connect(**options)
+    Client.connect(**options)
+  end
 end

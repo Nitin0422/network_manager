@@ -13,6 +13,7 @@ require_relative "network_manager/secret"
 require_relative "network_manager/raw_value"
 require_relative "network_manager/settings_types"
 require_relative "network_manager/settings_schema"
+require_relative "network_manager/settings_codec"
 
 # Idiomatic Ruby interface to Linux NetworkManager over its D-Bus API.
 #

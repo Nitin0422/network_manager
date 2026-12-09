@@ -15,6 +15,22 @@ module NetworkManager
   #
   # @api private
   class Bus
+    # Keeps the raw bytes of each received message, so replies can be decoded
+    # again in ruby-dbus's :exact mode (values keep their D-Bus types). Prepended
+    # to the singleton class of the gem's own connections' message queues only.
+    # Mirrors ruby-dbus 0.25 MessageQueue#message_from_buffer_nonblock.
+    module RawCapture
+      def message_from_buffer_nonblock
+        return nil if @buffer.empty?
+
+        message, size = DBus::Message.new.unmarshall_buffer(@buffer)
+        message.instance_variable_set(:@nmrb_raw, @buffer.slice!(0, size))
+        message
+      rescue DBus::IncompleteBufferException
+        nil
+      end
+    end
+
     SERVICE = "org.freedesktop.NetworkManager"
     PROPERTIES = "org.freedesktop.DBus.Properties"
     DBUS_SERVICE = "org.freedesktop.DBus"
@@ -27,6 +43,7 @@ module NetworkManager
     # @raise [DaemonUnavailable] if the system bus cannot be reached
     def initialize(connection_factory: -> { DBus::ASystemBus.new })
       @connection = connect(connection_factory)
+      @connection.message_queue.singleton_class.prepend(RawCapture) if @connection.respond_to?(:message_queue)
       @lock = FairLock.new
       @property_cache = PropertyCache.new
     end

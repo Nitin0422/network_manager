@@ -98,7 +98,7 @@ cache, D-Bus → Ruby exception translation, and the NM version gate.
 
 **Outcome:** Raw messages with explicit signatures (no introspection). Added `InvalidState` and `NotSupported` to the error hierarchy (AD5). `FairLock` is tested with a deterministic barging test. 57 unit tests and 12 integration tests.
 
-### - [ ] Task 5: Settings codec (Ruby hash ↔ `a{sa{sv}}`) — 8 h
+### - [x] Task 5: Settings codec (Ruby hash ↔ `a{sa{sv}}`) — 8 h
 
 **Description:** A schema-driven codec that converts idiomatic Ruby hashes into
 exactly-typed NM connection settings and back. This covers the `connection`,
@@ -106,17 +106,19 @@ exactly-typed NM connection settings and back. This covers the `connection`,
 settings (risk R2).
 
 **Acceptance criteria:**
-- [ ] Encodes the special types correctly: SSID and MAC (`ay`), `address-data`/`route-data` (`aa{sv}`), DNS (`dns-data` / `au` / `aay`), booleans, uint32, and symbol enums (`method: :manual`)
-- [ ] Decoding is lossless: unknown settings and keys read from NM pass through raw, so `decode → encode` produces the original structure
-- [ ] Secrets (`psk`, …) are excluded from `inspect`/`to_s` output
+- [x] Encodes the special types correctly: SSID and MAC (`ay`), `address-data`/`route-data` (`aa{sv}`), DNS (`dns-data` / `au` / `aay`), booleans, uint32, and symbol enums (`method: :manual`)
+- [x] Decoding is lossless: unknown settings and keys read from NM pass through raw, so `decode → encode` produces the original structure
+- [x] Secrets (`psk`, …) are excluded from `inspect`/`to_s` output
 
 **Verification:**
-- [ ] Unit tests cover every schema key
-- [ ] Integration test: add an Ethernet and a Wi-Fi profile via the raw D-Bus call with encoded settings, read them back through `GetSettings`, and get identical decoded hashes
+- [x] Unit tests cover every schema key
+- [x] Integration test: add an Ethernet and a Wi-Fi profile via the raw D-Bus call with encoded settings, read them back through `GetSettings`, and get identical decoded hashes
 
 **Dependencies:** T4
 **Files likely touched:** `lib/network_manager/settings_codec.rb`, `lib/network_manager/settings_schema.rb`, `test/settings_codec_test.rb`, `test/integration/settings_codec_integration_test.rb`
 **Scope:** M
+
+**Outcome:** Exact typed decoding via `Bus#call(exact: true)`. `Secret` and `RawValue` value types. The only keys dropped on read are NM's deprecated duplicates, verified key by key against real NM. 96 unit tests and 17 integration tests.
 
 ### Checkpoint M1: after Tasks 1–5
 - [ ] `bundle exec rake` and `bundle exec rake test:integration` pass

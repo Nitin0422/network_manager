@@ -121,8 +121,8 @@ settings (risk R2).
 **Outcome:** Exact typed decoding via `Bus#call(exact: true)`. `Secret` and `RawValue` value types. The only keys dropped on read are NM's deprecated duplicates, verified key by key against real NM. 96 unit tests and 17 integration tests.
 
 ### Checkpoint M1: after Tasks 1–5
-- [ ] `bundle exec rake` and `bundle exec rake test:integration` pass
-- [ ] Threading decision recorded and reflected in `Bus`/`DBusObject`
+- [x] `bundle exec rake` and `bundle exec rake test:integration` pass
+- [x] Threading decision recorded and reflected in `Bus`/`DBusObject`
 - [ ] Review: is the codec's hash shape the public API we want?
 
 ---

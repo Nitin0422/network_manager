@@ -90,8 +90,14 @@ Greenfield project: no existing code. Built and maintained by one developer.
   is bypassed (always read live) so values are never silently stale.
 - **AD3 Explicit settings codec.** A schema-driven codec converts Ruby hashes
   (`{ipv4: {method: :manual, addresses: ["10.0.0.5/24"]}}`) to NM's `a{sa{sv}}` with
-  exact D-Bus types (`ay` SSID, `aa{sv}` address-data, …). Unknown keys read from NM
-  are passed through raw so nothing is lost on update.
+  exact D-Bus types (`ay` SSID, `aa{sv}` address-data, …). Settings are read with
+  `Bus#call(exact: true)`: ruby-dbus `:exact` decoding of the raw reply bytes, kept by
+  `Bus::RawCapture` on the gem's own connections. This keeps unknown keys as
+  `RawValue`s with their exact D-Bus type, so nothing is lost on update. NM's
+  deprecated duplicates (`addresses`/`routes` next to `address-data`/`route-data`,
+  `dns` next to `dns-data`) are dropped on read, because NM regenerates them. DNS is
+  written to the legacy `dns` key, which exists on NM 1.30, unless an entry needs
+  `dns-data` (`ip#server-name`). Secrets decode to `Secret` (redacted `inspect`).
 - **AD4 Enums as symbols.** NM numeric states/reasons/flags map to symbols
   (`:activated`, `:no_secrets`), with the raw integer still available.
 - **AD5 Error hierarchy.** `NetworkManager::Error` (with `#dbus_name`) → `PermissionDenied`, `NotFound`,

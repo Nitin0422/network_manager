@@ -35,7 +35,7 @@ class FakeBus
     on_method(path, interface, member) { raise NetworkManager::Errors.for_name(dbus_name, message) }
   end
 
-  def call(path, interface, member, signature = "", *args, destination: SERVICE)
+  def call(path, interface, member, signature = "", *args, destination: SERVICE, exact: false)
     record(:call, path, interface, member, signature, *args)
     impl = @methods[[path, interface, member]] or
       raise NetworkManager::Errors.for_name("org.freedesktop.DBus.Error.UnknownMethod", "No such method #{member}")

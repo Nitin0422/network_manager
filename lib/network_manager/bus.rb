@@ -56,11 +56,19 @@ module NetworkManager
     # @param signature [String] D-Bus signature of +args+, e.g. "ss"
     # @param args [Array] arguments matching +signature+
     # @param destination [String] bus name of the peer
+    # @param exact [Boolean] return out parameters as ruby-dbus +Data+ objects
+    #   that keep their exact D-Bus types (needed for lossless settings)
     # @return [Array] the method's out parameters
     # @raise [NetworkManager::Error] translated D-Bus errors
-    def call(path, interface, member, signature = "", *args, destination: SERVICE)
+    def call(path, interface, member, signature = "", *args, destination: SERVICE, exact: false)
       message = build_message(path, interface, member, signature, args, destination)
-      @lock.synchronize { @connection.send_sync_or_async(message) }
+      return @lock.synchronize { @connection.send_sync_or_async(message) } unless exact
+
+      reply = nil
+      @lock.synchronize { @connection.send_sync(message) { |r| reply = r } }
+      raise reply if reply.is_a?(DBus::Error)
+
+      self.class.exact_params(reply)
     rescue DBus::Error => e
       raise Errors.translate(e)
     rescue EOFError, SystemCallError => e
@@ -94,6 +102,20 @@ module NetworkManager
       @connection.message_queue.socket.close
     rescue IOError, SystemCallError, NoMethodError
       nil
+    end
+
+    # Decodes a received message's body again, keeping exact D-Bus types.
+    # @param message [DBus::Message] received on a connection with {RawCapture}
+    # @return [Array<DBus::Data::Base>]
+    def self.exact_params(message)
+      raw = message.instance_variable_get(:@nmrb_raw) or
+        raise Error, "raw bytes of the reply are unavailable; exact decoding needs a Bus-owned connection"
+      return [] if message.signature.to_s.empty?
+
+      unmarshaller = DBus::PacketUnmarshaller.new(raw, DBus::RawMessage.endianness(raw[0]))
+      unmarshaller.unmarshall(DBus::Message::MESSAGE_SIGNATURE)
+      unmarshaller.align_body
+      unmarshaller.unmarshall(message.signature, mode: :exact)
     end
 
     private

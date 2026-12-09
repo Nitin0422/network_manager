@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Prepare throwaway network devices for the network_manager integration tests.
+#
+#   sudo bin/setup-integration        # set up
+#   sudo bin/teardown-integration     # undo everything
+#
+# Creates (all prefixed "nmrb-", never touching existing interfaces):
+#   nmrb-dummy0              dummy link, managed by NetworkManager
+#   nmrb-veth0 / nmrb-veth1  veth pair; veth0 managed, veth1 is the unmanaged far end
+#   nmrb-wlan0               simulated Wi-Fi client (mac80211_hwsim), managed
+#   nmrb-ap0..2              simulated Wi-Fi radios running hostapd (unmanaged):
+#                            nmrb-test-open, nmrb-test-wpa2, nmrb-test-wpa3
+# Also installs a polkit rule letting the invoking user perform NetworkManager
+# actions without prompts, and a NetworkManager conf.d drop-in so the devices
+# above are managed despite distro "unmanaged-devices" defaults.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+STATE_DIR=/run/nmrb-test
+POLKIT_RULE=/etc/polkit-1/rules.d/49-nmrb-test.rules
+NM_CONF=/etc/NetworkManager/conf.d/99-nmrb-test.conf
+TARGET_USER="${NMRB_USER:-${SUDO_USER:-}}"
+
+die() { echo "setup-integration: $*" >&2; exit 1; }
+log() { echo "==> $*"; }
+
+[[ $EUID -eq 0 ]] || die "must run as root: sudo bin/setup-integration"
+[[ -n $TARGET_USER && $TARGET_USER != root ]] ||
+  die "cannot tell which user runs the tests; run via sudo or set NMRB_USER"
+for cmd in nmcli ip iw hostapd modprobe; do
+  command -v "$cmd" >/dev/null || die "missing command: $cmd"
+done
+[[ ! -e $STATE_DIR ]] || die "already set up ($STATE_DIR exists); run bin/teardown-integration first"
+! lsmod | grep -q '^mac80211_hwsim' ||
+  die "mac80211_hwsim is already loaded by something else; unload it first (sudo rmmod mac80211_hwsim)"
+
+# From here on, undo the partial setup if anything fails (including die).
+SETUP_OK=0
+rollback() {
+  [[ $SETUP_OK -eq 1 ]] && return
+  echo "setup-integration: failed, rolling back" >&2
+  "$ROOT/bin/teardown-integration" >/dev/null 2>&1 || true
+}
+trap rollback EXIT
+
+mkdir -p "$STATE_DIR"
+
+wait_for_nm_device() { # name
+  for _ in $(seq 1 50); do
+    nmcli -g GENERAL.DEVICE device show "$1" >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+  die "NetworkManager did not pick up device $1"
+}
+
+log "Installing polkit rule for user '$TARGET_USER'"
+cat >"$POLKIT_RULE" <<RULE
+// Installed by network_manager bin/setup-integration; removed by teardown.
+polkit.addRule(function (action, subject) {
+  if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+      subject.user === "$TARGET_USER") {
+    return polkit.Result.YES;
+  }
+});
+RULE
+
+log "Installing NetworkManager drop-in $NM_CONF"
+cat >"$NM_CONF" <<'CONF'
+# Installed by network_manager bin/setup-integration; removed by teardown.
+[main]
+# Don't auto-create "Wired connection N" profiles on the test devices.
+no-auto-default+=interface-name:nmrb-*
+
+[keyfile]
+unmanaged-devices+=except:interface-name:nmrb-dummy0,except:interface-name:nmrb-veth0
+
+[device-nmrb-ap]
+match-device=interface-name:nmrb-ap*
+managed=0
+CONF
+nmcli general reload conf
+
+log "Creating dummy and veth devices"
+ip link add nmrb-dummy0 type dummy
+ip link add nmrb-veth0 type veth peer name nmrb-veth1
+ip link set nmrb-dummy0 up
+ip link set nmrb-veth0 up
+ip link set nmrb-veth1 up
+for dev in nmrb-dummy0 nmrb-veth0; do
+  wait_for_nm_device "$dev"
+  nmcli device set "$dev" managed yes
+done
+
+log "Loading mac80211_hwsim with 4 radios"
+modprobe mac80211_hwsim radios=4
+hwsim_ifaces() {
+  for path in /sys/class/net/*; do
+    [[ $(readlink -f "$path") == */mac80211_hwsim/* ]] || continue
+    echo "$(cat "$path/phy80211/name") ${path##*/}"
+  done | sort -V | awk '{print $2}'
+}
+for _ in $(seq 1 50); do
+  mapfile -t IFACES < <(hwsim_ifaces)
+  [[ ${#IFACES[@]} -eq 4 ]] && break
+  sleep 0.2
+done
+[[ ${#IFACES[@]} -eq 4 ]] || die "expected 4 hwsim interfaces, found ${#IFACES[@]}"
+
+NAMES=(nmrb-wlan0 nmrb-ap0 nmrb-ap1 nmrb-ap2)
+for i in "${!IFACES[@]}"; do
+  old="${IFACES[$i]}" new="${NAMES[$i]}"
+  wait_for_nm_device "$old"
+  nmcli device set "$old" managed no
+  ip link set "$old" down
+  ip link set "$old" name "$new"
+done
+wait_for_nm_device nmrb-wlan0
+nmcli device set nmrb-wlan0 managed yes
+
+log "Starting hostapd access points"
+for ap in open wpa2 wpa3; do
+  hostapd -B -P "$STATE_DIR/hostapd-$ap.pid" -f "$STATE_DIR/hostapd-$ap.log" \
+    "$ROOT/test/fixtures/hostapd/$ap.conf"
+done
+
+echo "$TARGET_USER" >"$STATE_DIR/user"
+SETUP_OK=1
+
+log "Done. Test devices:"
+nmcli device status | awk 'NR == 1 || $1 ~ /^nmrb-/'

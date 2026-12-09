@@ -57,4 +57,115 @@ module NetworkManager
 
   # A D-Bus error with no more specific mapping. Check {#dbus_name}.
   class DBusError < Error; end
+
+  # Translation of D-Bus error names into the gem's exception classes.
+  module Errors
+    # Prefix shared by NetworkManager D-Bus error names.
+    NM = "org.freedesktop.NetworkManager"
+
+    # Exact D-Bus error name => exception class.
+    BY_NAME = {
+      # NMManagerError
+      "#{NM}.PermissionDenied" => PermissionDenied,
+      "#{NM}.UnknownConnection" => NotFound,
+      "#{NM}.UnknownDevice" => NotFound,
+      "#{NM}.ConnectionNotAvailable" => ActivationFailed,
+      "#{NM}.DependencyFailed" => ActivationFailed,
+      "#{NM}.ConnectionNotActive" => InvalidState,
+      "#{NM}.ConnectionAlreadyActive" => InvalidState,
+      "#{NM}.AlreadyAsleepOrAwake" => InvalidState,
+      "#{NM}.AlreadyEnabledOrDisabled" => InvalidState,
+      "#{NM}.InvalidArguments" => InvalidArguments,
+      "#{NM}.UnknownLogLevel" => InvalidArguments,
+      "#{NM}.UnknownLogDomain" => InvalidArguments,
+      "#{NM}.MissingPlugin" => NotSupported,
+      # NMSettingsError
+      "#{NM}.Settings.PermissionDenied" => PermissionDenied,
+      "#{NM}.Settings.NotSupported" => NotSupported,
+      "#{NM}.Settings.NotSupportedByPlugin" => NotSupported,
+      "#{NM}.Settings.InvalidConnection" => InvalidSettings,
+      "#{NM}.Settings.ReadOnlyConnection" => InvalidState,
+      "#{NM}.Settings.UuidExists" => InvalidSettings,
+      "#{NM}.Settings.InvalidHostname" => InvalidArguments,
+      "#{NM}.Settings.InvalidArguments" => InvalidArguments,
+      "#{NM}.Settings.VersionIdMismatch" => InvalidState,
+      # NMConnectionError (setting validation)
+      "#{NM}.Settings.Connection.InvalidProperty" => InvalidSettings,
+      "#{NM}.Settings.Connection.MissingProperty" => InvalidSettings,
+      "#{NM}.Settings.Connection.InvalidSetting" => InvalidSettings,
+      "#{NM}.Settings.Connection.MissingSetting" => InvalidSettings,
+      "#{NM}.Settings.Connection.PropertyNotFound" => InvalidSettings,
+      "#{NM}.Settings.Connection.SettingNotFound" => NotFound,
+      "#{NM}.Settings.Connection.PropertyNotSecret" => InvalidArguments,
+      # NMDeviceError
+      "#{NM}.Device.InvalidConnection" => InvalidSettings,
+      "#{NM}.Device.IncompatibleConnection" => ActivationFailed,
+      "#{NM}.Device.NotActive" => InvalidState,
+      "#{NM}.Device.NotSoftware" => NotSupported,
+      "#{NM}.Device.NotAllowed" => InvalidState,
+      "#{NM}.Device.SpecificObjectNotFound" => NotFound,
+      "#{NM}.Device.VersionIdMismatch" => InvalidState,
+      "#{NM}.Device.MissingDependencies" => ActivationFailed,
+      "#{NM}.Device.InvalidArgument" => InvalidArguments,
+      # Generic D-Bus errors
+      "org.freedesktop.DBus.Error.AccessDenied" => PermissionDenied,
+      "org.freedesktop.DBus.Error.AuthFailed" => PermissionDenied,
+      "org.freedesktop.DBus.Error.InteractiveAuthorizationRequired" => PermissionDenied,
+      "org.freedesktop.DBus.Error.UnknownMethod" => NotFound,
+      "org.freedesktop.DBus.Error.UnknownObject" => NotFound,
+      "org.freedesktop.DBus.Error.UnknownInterface" => NotFound,
+      "org.freedesktop.DBus.Error.UnknownProperty" => NotFound,
+      "org.freedesktop.DBus.Error.InvalidArgs" => InvalidArguments,
+      "org.freedesktop.DBus.Error.InvalidSignature" => InvalidArguments,
+      "org.freedesktop.DBus.Error.PropertyReadOnly" => InvalidArguments,
+      "org.freedesktop.DBus.Error.NotSupported" => NotSupported,
+      "org.freedesktop.DBus.Error.ServiceUnknown" => DaemonUnavailable,
+      "org.freedesktop.DBus.Error.NameHasNoOwner" => DaemonUnavailable,
+      "org.freedesktop.DBus.Error.Disconnected" => DaemonUnavailable,
+      "org.freedesktop.DBus.Error.NoReply" => Timeout,
+      "org.freedesktop.DBus.Error.Timeout" => Timeout,
+      "org.freedesktop.DBus.Error.TimedOut" => Timeout
+    }.freeze
+
+    # Fallbacks for NetworkManager error domains not listed above (agent
+    # manager, VPN, future additions), matched on the last name component.
+    BY_SUFFIX = {
+      "PermissionDenied" => PermissionDenied,
+      "NotSupported" => NotSupported,
+      "InvalidArguments" => InvalidArguments,
+      "InvalidArgument" => InvalidArguments
+    }.freeze
+
+    module_function
+
+    # @param name [String] D-Bus error name
+    # @return [Class] the exception class for +name+
+    def class_for(name)
+      BY_NAME.fetch(name) do
+        name.to_s.start_with?(NM) && BY_SUFFIX[name.to_s.split(".").last] || DBusError
+      end
+    end
+
+    # Builds the gem exception for a D-Bus error name and message.
+    # @param name [String]
+    # @param message [String, nil]
+    # @return [NetworkManager::Error]
+    def for_name(name, message = nil)
+      class_for(name).new(message || name, dbus_name: name)
+    end
+
+    # Translates a ruby-dbus error into the gem's exception hierarchy.
+    # @param error [DBus::Error]
+    # @return [NetworkManager::Error]
+    def translate(error)
+      for_name(error.name, clean_message(error))
+    end
+
+    # The error text sent by the peer, without ruby-dbus's "; caused by" debug suffix.
+    def clean_message(error)
+      text = error.dbus_message&.params&.first
+      text = error.message if text.nil? || text.to_s.empty?
+      text.to_s.sub(/; caused by .*\z/m, "")
+    end
+  end
 end

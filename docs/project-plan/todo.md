@@ -1,0 +1,395 @@
+# Task List: `network_manager` gem
+
+Plan: [`plan.md`](plan.md) · Budget: 98 h tasks + 22 h contingency = 120 h
+
+Standard verification commands (defined in T1):
+
+- Lint: `bundle exec standardrb`
+- Unit tests (no NetworkManager needed): `bundle exec rake test`
+- Integration tests (real NM, throwaway devices): `bundle exec rake test:integration`
+- Destructive integration tests: `NM_DESTRUCTIVE=1 bundle exec rake test:integration`
+- Docs coverage: `bundle exec yard stats --list-undoc`
+- Build: `gem build network_manager.gemspec`
+
+---
+
+## Phase 0 — Foundation (6 h)
+
+### - [x] Task 1: Gem skeleton and tooling — 2 h
+
+**Description:** Create the gem structure with metadata, dependencies and the
+standard rake/lint/test/doc tasks so every later task has a working baseline.
+
+**Acceptance criteria:**
+- [x] `network_manager.gemspec` with MIT license, `required_ruby_version >= 3.2`, runtime dependency `ruby-dbus ~> 0.25`, dev deps (minitest, standard, yard, rake)
+- [x] `rake` (default) runs lint + unit tests; `rake test:integration` runs `test/integration/**`
+- [x] `NetworkManager::VERSION` defined; `require "network_manager"` loads cleanly
+
+**Verification:**
+- [x] `bundle exec rake` passes (with a placeholder test)
+- [x] `gem build network_manager.gemspec` succeeds
+
+**Dependencies:** None
+**Files likely touched:** `network_manager.gemspec`, `Gemfile`, `Rakefile`, `lib/network_manager.rb`, `lib/network_manager/version.rb`, `.standard.yml`, `LICENSE.txt`, `test/test_helper.rb`
+**Scope:** S
+
+### - [x] Task 2: Local integration-test harness — 4 h
+
+**Description:** Provide a repeatable, safe way to run real-daemon tests on the dev
+machine: a setup script that prepares throwaway devices and polkit access, and test
+helpers that guarantee cleanup and isolation from real interfaces.
+
+**Acceptance criteria:**
+- [x] `bin/setup-integration` (run with sudo) installs a polkit rule for a configurable group, creates a `dummy` link (`nmrb-dummy0`) and a `veth` pair, loads `mac80211_hwsim radios=4` (client `nmrb-wlan0` + 3 unmanaged radios running `hostapd`: open / WPA2 / WPA3 test APs), and disables NM auto-default profiles on test devices; `bin/teardown-integration` reverses it
+- [x] Integration helper: skips the suite if NM is unavailable, deletes every `nmrb-test-*` profile after each test, and skips destructive tests unless `NM_DESTRUCTIVE=1`
+- [x] `docs/TESTING.md` documents prerequisites (`hostapd`, `iw`), setup, and the safety rules
+
+**Verification:**
+- [x] Setup → `nmcli device` shows the test devices; teardown removes them
+- [x] A sample integration test runs, and `nmcli connection` shows no leftover `nmrb-test-*` profiles
+
+**Dependencies:** T1
+**Files likely touched:** `bin/setup-integration`, `bin/teardown-integration`, `test/integration_helper.rb`, `docs/TESTING.md`, `test/integration/smoke_test.rb`
+**Scope:** M
+
+---
+
+## Phase 1 — Core D-Bus layer (18 h)
+
+### - [x] Task 3: Spike — ruby-dbus threading and signal model — 3 h
+
+**Description:** Prove how ruby-dbus behaves when a main loop runs in a background
+thread while other threads make method calls and property reads. Choose the
+threading model before the event loop and proxies depend on it (risk R1).
+
+**Acceptance criteria:**
+- [x] Throwaway script demonstrates receiving NM signals in a background thread while the main thread makes concurrent method calls, or shows that this fails
+- [x] Decision recorded in `docs/decisions/0001-threading.md`: shared connection vs separate connections vs command queue, with evidence
+- [x] Spike code is not merged into `lib/` (kept in `spikes/` for reproducibility; excluded from the gem by the gemspec `files` list)
+
+**Verification:**
+- [x] Manual check: script runs for 2+ minutes while toggling a dummy device, with no deadlock and no lost replies
+- [x] Decision record reviewed
+
+**Dependencies:** T1
+**Files likely touched:** `docs/decisions/0001-threading.md`, `spikes/threading.rb` (in repo, not in the gem)
+**Scope:** S
+
+**Outcome:** Split connections + FIFO lock + own event loop. Shared connection deadlocks on first call. See `docs/decisions/0001-threading.md`.
+
+### - [x] Task 4: Bus connection, base proxy object and error mapping — 7 h
+
+**Description:** Build the foundation every domain object uses: a `Bus` wrapper
+around the ruby-dbus system bus, a `DBusObject` base class with property access and a
+cache, D-Bus → Ruby exception translation, and the NM version gate.
+
+**Acceptance criteria:**
+- [x] `NetworkManager.connect` returns a client; raises `DaemonUnavailable` if NM is not on the bus, and `UnsupportedVersion` if NM < 1.30 (overridable)
+- [x] `DBusObject` exposes typed property readers, `GetAll` caching with invalidation via `PropertiesChanged` (live reads when no loop is running), and object identity by path (`==`, `hash`)
+- [x] Error hierarchy (`PermissionDenied`, `NotFound`, `InvalidSettings`, `ActivationFailed`, `Timeout`, `DBusError`) mapped from NM D-Bus error names, with unit tests for each mapping
+
+**Verification:**
+- [x] `bundle exec rake test` (mocked bus) passes
+- [x] `bundle exec rake test:integration`: connect against the real daemon and read its `Version`
+
+**Dependencies:** T3
+**Files likely touched:** `lib/network_manager/bus.rb`, `lib/network_manager/dbus_object.rb`, `lib/network_manager/errors.rb`, `lib/network_manager.rb`, `test/support/fake_bus.rb`, `test/bus_test.rb`, `test/errors_test.rb`
+**Scope:** M
+
+**Outcome:** Raw messages with explicit signatures (no introspection). Added `InvalidState` and `NotSupported` to the error hierarchy (AD5). `FairLock` is tested with a deterministic barging test. 57 unit tests and 12 integration tests.
+
+### - [ ] Task 5: Settings codec (Ruby hash ↔ `a{sa{sv}}`) — 8 h
+
+**Description:** A schema-driven codec that converts idiomatic Ruby hashes into
+exactly-typed NM connection settings and back. This covers the `connection`,
+`802-3-ethernet`, `802-11-wireless`, `802-11-wireless-security`, `ipv4` and `ipv6`
+settings (risk R2).
+
+**Acceptance criteria:**
+- [ ] Encodes the special types correctly: SSID and MAC (`ay`), `address-data`/`route-data` (`aa{sv}`), DNS (`dns-data` / `au` / `aay`), booleans, uint32, and symbol enums (`method: :manual`)
+- [ ] Decoding is lossless: unknown settings and keys read from NM pass through raw, so `decode → encode` produces the original structure
+- [ ] Secrets (`psk`, …) are excluded from `inspect`/`to_s` output
+
+**Verification:**
+- [ ] Unit tests cover every schema key
+- [ ] Integration test: add an Ethernet and a Wi-Fi profile via the raw D-Bus call with encoded settings, read them back through `GetSettings`, and get identical decoded hashes
+
+**Dependencies:** T4
+**Files likely touched:** `lib/network_manager/settings_codec.rb`, `lib/network_manager/settings_schema.rb`, `test/settings_codec_test.rb`, `test/integration/settings_codec_integration_test.rb`
+**Scope:** M
+
+### Checkpoint M1: after Tasks 1–5
+- [ ] `bundle exec rake` and `bundle exec rake test:integration` pass
+- [ ] Threading decision recorded and reflected in `Bus`/`DBusObject`
+- [ ] Review: is the codec's hash shape the public API we want?
+
+---
+
+## Phase 2 — Inspect and global control (12 h)
+
+### - [ ] Task 6: Client root — state, connectivity, global toggles, permissions — 5 h
+
+**Description:** The `NetworkManager::Client` wraps the root NM object and provides
+daemon-level information and controls.
+
+**Acceptance criteria:**
+- [ ] Read: `version`, `state` (symbol), `connectivity`, `check_connectivity`, `networking_enabled?`, `wireless_enabled?`, `wireless_hardware_enabled?`, `primary_connection`, `active_connections`
+- [ ] Control: `networking_enabled=` (`Enable`), `wireless_enabled=`; raise `PermissionDenied` with a hint pointing to the polkit docs
+- [ ] `permissions` returns a hash like `{"org.freedesktop.NetworkManager.enable-disable-wifi" => :yes}` with symbol values
+
+**Verification:**
+- [ ] Unit tests for each reader and for permission-denied handling
+- [ ] `NM_DESTRUCTIVE=1 bundle exec rake test:integration`: toggle the Wi-Fi radio off and on, and confirm it is restored
+
+**Dependencies:** T4
+**Files likely touched:** `lib/network_manager/client.rb`, `lib/network_manager/enums.rb`, `test/client_test.rb`, `test/integration/client_integration_test.rb`
+**Scope:** M
+
+### - [ ] Task 7: Devices and IP configuration — 7 h
+
+**Description:** Device proxies, with type-specific subclasses and IP configuration
+objects, so users can inspect any interface and disconnect it.
+
+**Acceptance criteria:**
+- [ ] `client.devices` / `client.device("eth0")` return `Device::Wired`, `Device::Wireless` or `Device::Generic` based on `DeviceType`; each exposes `interface`, `type`, `state`, `state_reason`, `managed?`, `autoconnect?`, `hw_address`, `active_connection`, `available_connections`
+- [ ] `device.ip4_config` / `ip6_config` expose `addresses` (with prefix), `gateway`, `dns`, `routes`; `nil` when unconfigured
+- [ ] `device.disconnect` works; `managed=` and `autoconnect=` are writable
+
+**Verification:**
+- [ ] Unit tests for type dispatch and enum mapping
+- [ ] Integration: on `nmrb-dummy0` with a manual IPv4 profile, `ip4_config.addresses` matches; `disconnect` changes the state to `:disconnected`
+
+**Dependencies:** T6
+**Files likely touched:** `lib/network_manager/device.rb`, `lib/network_manager/device/{wired,wireless,generic}.rb`, `lib/network_manager/ip_config.rb`, `test/device_test.rb`, `test/integration/device_integration_test.rb`
+**Scope:** M
+
+---
+
+## Phase 3 — Connection profiles (20 h)
+
+### - [ ] Task 8: Settings collection and profile reading — 6 h
+
+**Description:** Read access to saved connection profiles via NM's Settings object.
+
+**Acceptance criteria:**
+- [ ] `client.settings.connections`, `find(uuid:)`, `find(id:)`, and `client.settings.hostname`
+- [ ] `Connection#settings` returns the decoded hash, with `id`, `uuid`, `type`, `autoconnect?`, `unsaved?`, `filename` and `flags` shortcuts
+- [ ] `Connection#secrets(setting)` returns secrets (via `GetSecrets`) only when called explicitly; raises `PermissionDenied` when not authorised
+
+**Verification:**
+- [ ] Unit tests with a fake bus
+- [ ] Integration: profiles listed match `nmcli -t -f UUID connection`
+
+**Dependencies:** T5, T6
+**Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `test/settings_test.rb`, `test/integration/settings_integration_test.rb`
+**Scope:** M
+
+### - [ ] Task 9: Profile create, update, delete — 8 h
+
+**Description:** Idiomatic creation and modification of Ethernet and Wi-Fi profiles,
+with sensible defaults and validation errors surfaced clearly.
+
+**Acceptance criteria:**
+- [ ] `settings.add(type: :ethernet | :wifi, id:, **opts, persist: true)` uses `AddConnection2` (in-memory when `persist: false`) and fills defaults (uuid, `interface-name`, IPv4 auto)
+- [ ] `connection.update(partial_hash)` deep-merges with the current settings and uses `Update2`, preserving unknown keys; `connection.delete`
+- [ ] Invalid settings raise `InvalidSettings`, including NM's property path and message
+
+**Verification:**
+- [ ] Unit tests for defaults, merging and error mapping
+- [ ] Integration: create → update IPv4 to manual → read back → delete, for `nmrb-test-eth` and an `nmrb-test-wifi` profile; no leftover profiles
+
+**Dependencies:** T8
+**Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `lib/network_manager/profile_builder.rb`, `test/profile_builder_test.rb`, `test/integration/profile_crud_integration_test.rb`
+**Scope:** M
+
+### - [ ] Task 10: Activate, deactivate and active connections — 6 h
+
+**Description:** Activate saved profiles on devices and inspect or tear down active
+connections.
+
+**Acceptance criteria:**
+- [ ] `client.activate(connection, device: nil)` returns an `ActiveConnection`; `client.deactivate(active)` and `active.deactivate`
+- [ ] `ActiveConnection` exposes `id`, `uuid`, `type`, `state`, `state_reason`, `devices`, `connection`, `default?`, `ip4_config`, `vpn?`
+- [ ] Activation errors (incompatible device, missing profile) raise typed exceptions
+
+**Verification:**
+- [ ] Unit tests
+- [ ] Integration: activate `nmrb-test-eth` on `nmrb-dummy0` → poll until `:activated` → deactivate
+
+**Dependencies:** T7, T9
+**Files likely touched:** `lib/network_manager/active_connection.rb`, `lib/network_manager/client.rb`, `test/active_connection_test.rb`, `test/integration/activation_integration_test.rb`
+**Scope:** M
+
+### Checkpoint M2: after Tasks 6–10 (end of week 1)
+- [ ] All unit and integration tests pass; `standardrb` is clean
+- [ ] End to end on a dummy device: inspect → create profile → activate → read IP config → deactivate → delete
+- [ ] Hours spent vs 56 h planned; apply the descope order if more than 8 h over
+
+---
+
+## Phase 4 — Monitoring (16 h)
+
+### - [ ] Task 11: Event loop — `run`, `run_in_background`, `stop` — 6 h
+
+**Description:** Implement the event loop according to the T3 decision: a blocking
+loop and a single managed background thread, both stoppable, with the property cache
+kept live while the loop runs.
+
+**Acceptance criteria:**
+- [ ] `client.run` blocks until `client.stop` (callable from a callback or another thread); `run_in_background` returns immediately and `stop` joins the thread within 1 s
+- [ ] API calls from the main thread are safe while the background loop runs, as decided in T3
+- [ ] Exceptions raised in callbacks go to `client.on_error` (default: warn to stderr) and the loop keeps running
+
+**Verification:**
+- [ ] Unit tests with a fake signal source: start/stop and error isolation
+- [ ] Integration: background loop running + 50 concurrent property reads → no deadlock
+
+**Dependencies:** T3, T10
+**Files likely touched:** `lib/network_manager/event_loop.rb`, `lib/network_manager/client.rb`, `test/event_loop_test.rb`, `test/integration/event_loop_integration_test.rb`
+**Scope:** M
+
+### - [ ] Task 12: Subscriptions API and event types — 6 h
+
+**Description:** An idiomatic `on(:event) { … }` API across the domain objects, built
+on NM signals and `PropertiesChanged`.
+
+**Acceptance criteria:**
+- [ ] Events: `client.on(:state_changed)`, `:device_added`, `:device_removed`, `:connectivity_changed`; `device.on(:state_changed) { |new, old, reason| }`; `settings.on(:connection_added | :connection_removed)`; `connection.on(:updated)`; `active.on(:state_changed)`; generic `obj.on(:properties_changed)`
+- [ ] `on` returns a `Subscription` with `#cancel`; an unknown event name raises `ArgumentError`
+- [ ] Callback arguments are domain objects or symbols, not raw D-Bus values
+
+**Verification:**
+- [ ] Unit tests for each event mapping
+- [ ] Integration: subscribe, then use `nmcli` to change state on `nmrb-dummy0` and add/delete a test profile → expected callbacks fire within 2 s
+
+**Dependencies:** T11
+**Files likely touched:** `lib/network_manager/subscription.rb`, `lib/network_manager/dbus_object.rb`, `lib/network_manager/{client,device,settings,active_connection}.rb`, `test/subscription_test.rb`, `test/integration/events_integration_test.rb`
+**Scope:** M
+
+### - [ ] Task 13: Activation outcome helpers — 4 h
+
+**Description:** Let callers wait for an activation to succeed or fail with a
+meaningful reason. Wi-Fi connect and the profile examples depend on this.
+
+**Acceptance criteria:**
+- [ ] `active.wait_until_activated(timeout: 30)` returns `self` on `:activated`; raises `ActivationFailed` with `reason` (e.g. `:no_secrets`, `:login_failed`) on deactivation, or `Timeout`
+- [ ] Works whether or not the user has started the event loop (runs a private loop if none is active)
+- [ ] `client.activate(..., wait: true)` convenience option
+
+**Verification:**
+- [ ] Unit tests for the success, failure-reason and timeout paths
+- [ ] Integration: activation on the dummy device succeeds; a profile bound to a missing interface fails with a typed reason
+
+**Dependencies:** T12
+**Files likely touched:** `lib/network_manager/active_connection.rb`, `lib/network_manager/client.rb`, `test/activation_wait_test.rb`, `test/integration/activation_wait_integration_test.rb`
+**Scope:** S
+
+### Checkpoint M3: after Tasks 11–13
+- [ ] All tests pass; threading behaviour matches `docs/decisions/0001-threading.md`
+- [ ] **Public API review** (risk R9): naming, return types, exception classes
+
+---
+
+## Phase 5 — Wi-Fi (16 h)
+
+### - [ ] Task 14: Wi-Fi scan and access points — 6 h
+
+**Description:** Trigger scans and list visible networks with useful security and
+signal information.
+
+**Acceptance criteria:**
+- [ ] `wireless_device.request_scan(ssids: [])`, plus `scan(timeout: 15)`, which waits for `LastScan` to change and returns access points
+- [ ] `AccessPoint` exposes `ssid` (UTF-8 string, raw bytes available), `bssid`, `strength`, `frequency`, `band` (`:"2.4ghz"`/`:"5ghz"`/`:"6ghz"`), `security` (`:open`, `:wpa2`, `:wpa3`, `:wpa2_wpa3`, `:enterprise`, …) derived from the flags
+- [ ] `client.wifi.networks` groups access points by SSID (strongest first) across all wireless devices
+
+**Verification:**
+- [ ] Unit tests for flag → security mapping and SSID decoding (non-UTF-8 included)
+- [ ] Integration: with `hostapd` on the hwsim radio, the scan finds the `nmrb-test-ap` SSID with the right security
+
+**Dependencies:** T7, T12
+**Files likely touched:** `lib/network_manager/access_point.rb`, `lib/network_manager/device/wireless.rb`, `lib/network_manager/wifi.rb`, `test/access_point_test.rb`, `test/integration/wifi_scan_integration_test.rb`, `test/fixtures/hostapd/*.conf`
+**Scope:** M
+
+### - [ ] Task 15: Wi-Fi connect and disconnect — 10 h
+
+**Description:** One-call Wi-Fi joining that reuses existing profiles, creates new
+ones through `AddAndActivateConnection`, and reports failures clearly.
+
+**Acceptance criteria:**
+- [ ] `client.wifi.connect(ssid, password: nil, device: nil, hidden: false, wait: true)` supports open, WPA2-PSK and WPA3-SAE; reuses a matching saved profile, otherwise creates one; returns an `ActiveConnection`
+- [ ] A wrong password raises `ActivationFailed` (reason `:no_secrets` / `:supplicant_failed`) and does not leave a broken new profile behind; an unknown SSID raises `NotFound`
+- [ ] `client.wifi.disconnect(device: nil)`; `client.wifi.enabled?` / `enabled=` delegate to the client
+
+**Verification:**
+- [ ] Unit tests for profile matching and creation parameters
+- [ ] Integration (hwsim + hostapd): join open, WPA2 and WPA3 test APs; wrong-password case; disconnect
+- [ ] Manual check: join a real network on `wlo1` using `examples/wifi_connect.rb`
+
+**Dependencies:** T9, T13, T14
+**Files likely touched:** `lib/network_manager/wifi.rb`, `lib/network_manager/profile_builder.rb`, `test/wifi_test.rb`, `test/integration/wifi_connect_integration_test.rb`, `test/fixtures/hostapd/*.conf`
+**Scope:** M
+
+### Checkpoint M4: after Tasks 14–15
+- [ ] All tests pass (including destructive tests, run once)
+- [ ] All four v1 feature areas work end to end
+- [ ] Decide open question Q1 (1.0.0 vs 0.9.x)
+
+---
+
+## Phase 6 — Docs and release (10 h)
+
+### - [ ] Task 16: API documentation, README and examples — 6 h
+
+**Description:** Make the gem usable without reading the source.
+
+**Acceptance criteria:**
+- [ ] All public classes and methods have YARD docs (`yard stats --list-undoc` reports 0 undocumented public objects)
+- [ ] README: install, requirements, polkit setup, a quick start for each feature area, events and threading notes, error handling, and the deferred-features roadmap
+- [ ] `examples/` contains runnable `status.rb`, `wifi_scan.rb`, `wifi_connect.rb`, `profiles.rb`, `monitor.rb`
+
+**Verification:**
+- [ ] `bundle exec yard stats --list-undoc`
+- [ ] Manual check: each example runs successfully on the dev machine
+
+**Dependencies:** T15
+**Files likely touched:** `README.md`, `examples/*.rb`, YARD comments in `lib/**`, `.yardopts`
+**Scope:** M (doc comments are spread across files but mechanical)
+
+### - [ ] Task 17: Release preparation and publish — 4 h
+
+**Description:** Final checks and a manual release of the gem to RubyGems.
+
+**Acceptance criteria:**
+- [ ] `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/RELEASING.md` (manual checklist) written; gemspec metadata (homepage, source, changelog, docs URIs) set
+- [ ] Pre-release checklist passes: lint, unit tests, integration tests, unit tests on Ruby 3.2 (container), `gem build`, install of the built gem into a clean environment
+- [ ] Version tagged and pushed to GitHub; `rake release` publishes to RubyGems
+
+**Verification:**
+- [ ] `gem install network_manager` in a fresh environment, then `examples/status.rb` runs
+- [ ] The gem page on rubygems.org shows correct metadata
+
+**Dependencies:** T16
+**Files likely touched:** `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/RELEASING.md`, `network_manager.gemspec`, `lib/network_manager/version.rb`
+**Scope:** S
+
+### Checkpoint M5: Complete
+- [ ] All acceptance criteria met
+- [ ] Gem published; GitHub repository public with README
+- [ ] Deferred items recorded as GitHub issues (CI, enterprise Wi-Fi, VPN, secret agent, CLI, …)
+
+---
+
+## Estimate summary
+
+| Phase | Tasks | Hours |
+|---|---|---|
+| 0 Foundation | T1 2 · T2 4 | 6 |
+| 1 Core D-Bus | T3 3 · T4 7 · T5 8 | 18 |
+| 2 Inspect + control | T6 5 · T7 7 | 12 |
+| 3 Profiles | T8 6 · T9 8 · T10 6 | 20 |
+| 4 Monitoring | T11 6 · T12 6 · T13 4 | 16 |
+| 5 Wi-Fi | T14 6 · T15 10 | 16 |
+| 6 Docs + release | T16 6 · T17 4 | 10 |
+| **Tasks total** | | **98** |
+| Contingency | | 22 |
+| **Budget** | | **120** |

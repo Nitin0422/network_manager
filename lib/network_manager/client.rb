@@ -185,10 +185,64 @@ module NetworkManager
       permissions[name] == :yes
     end
 
-    # Closes the D-Bus connection. The client and the objects obtained from it
-    # can't be used afterwards.
+    # Receives events on the calling thread until {#stop} is called, e.g. from
+    # a callback, another thread or a signal trap:
+    #
+    #   trap("INT") { nm.stop }
+    #   nm.run
+    #
+    # While the loop runs, properties are cached and kept current by events, so
+    # reading them is cheap.
+    #
+    # @return [void]
+    # @raise [InvalidState] the loop is already running
+    # @raise [DaemonUnavailable] the system bus can't be reached, or was lost
+    def run
+      bus.event_loop.run
+    end
+
+    # Like {#run}, but on a background thread, which also runs the callbacks.
+    # Everything that happens after this returns is received. The API can be
+    # used from any thread meanwhile.
+    #
+    # If the system bus is lost, the loop ends and the {#on_error} handler
+    # gets a {DaemonUnavailable}.
+    #
+    # @return [void]
+    # @raise (see #run)
+    def run_in_background
+      bus.event_loop.run_in_background
+    end
+
+    # Ends {#run} or {#run_in_background}. Waits up to a second for a running
+    # callback to return. Does nothing if the loop isn't running.
+    # @return [Boolean] whether the loop has ended; false when called from a
+    #   callback (the loop ends when it returns) or when one takes too long
+    def stop
+      bus.event_loop.stop
+    end
+
+    # @return [Boolean] whether the event loop is running
+    def running?
+      bus.event_loop.running?
+    end
+
+    # Sets what happens when a callback raises an exception. The loop keeps
+    # running in any case. By default, the error is printed to stderr.
+    #
+    #   nm.on_error { |error| logger.error(error) }
+    #
+    # @yieldparam error [StandardError]
+    # @return [void]
+    def on_error(&handler)
+      bus.event_loop.on_error(&handler)
+    end
+
+    # Stops the event loop and closes the D-Bus connection. The client and the
+    # objects obtained from it can't be used afterwards.
     # @return [void]
     def close
+      stop
       bus.close
     end
 

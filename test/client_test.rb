@@ -133,6 +133,32 @@ class ClientTest < Minitest::Test
     assert_equal "/active/9", requested
   end
 
+  def test_event_loop_is_controlled_through_the_client
+    nm = client
+    refute_predicate nm, :running?
+    nm.run_in_background
+    assert_predicate nm, :running?
+    assert_equal true, nm.stop
+    refute_predicate nm, :running?
+  end
+
+  def test_run_blocks_until_stop
+    nm = client
+    thread = Thread.new { nm.run }
+    Thread.pass until nm.running?
+    assert_nil thread.join(0.05), "run returned early"
+    nm.stop
+    assert thread.join(1), "run did not return"
+  end
+
+  def test_close_stops_the_event_loop
+    nm = client
+    nm.run_in_background
+    nm.close
+    refute_predicate nm, :running?
+    assert_predicate @bus, :closed?
+  end
+
   def test_close_closes_bus
     bus = bus_with_version("1.46.0")
     NetworkManager::Client.connect(bus: bus).close

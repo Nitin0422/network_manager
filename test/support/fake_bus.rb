@@ -6,7 +6,7 @@
 class FakeBus
   SERVICE = NetworkManager::Bus::SERVICE
 
-  attr_reader :property_cache, :calls
+  attr_reader :property_cache, :event_loop, :signals, :calls
 
   def initialize(owners: [SERVICE])
     @objects = Hash.new { |h, path| h[path] = {} }
@@ -14,6 +14,8 @@ class FakeBus
     @owners = owners
     @calls = []
     @property_cache = NetworkManager::PropertyCache.new
+    @signals = FakeSignalBus.new
+    @event_loop = NetworkManager::EventLoop.new(@property_cache, connect: -> { @signals.open })
     @closed = false
   end
 

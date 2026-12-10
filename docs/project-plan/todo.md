@@ -129,23 +129,25 @@ settings (risk R2).
 
 ## Phase 2 — Inspect and global control (12 h)
 
-### - [ ] Task 6: Client root — state, connectivity, global toggles, permissions — 5 h
+### - [x] Task 6: Client root — state, connectivity, global toggles, permissions — 5 h
 
 **Description:** The `NetworkManager::Client` wraps the root NM object and provides
 daemon-level information and controls.
 
 **Acceptance criteria:**
-- [ ] Read: `version`, `state` (symbol), `connectivity`, `check_connectivity`, `networking_enabled?`, `wireless_enabled?`, `wireless_hardware_enabled?`, `primary_connection`, `active_connections`
-- [ ] Control: `networking_enabled=` (`Enable`), `wireless_enabled=`; raise `PermissionDenied` with a hint pointing to the polkit docs
-- [ ] `permissions` returns a hash like `{"org.freedesktop.NetworkManager.enable-disable-wifi" => :yes}` with symbol values
+- [x] Read: `version`, `state` (symbol), `connectivity`, `check_connectivity`, `networking_enabled?`, `wireless_enabled?`, `wireless_hardware_enabled?`, `primary_connection`, `active_connections`
+- [x] Control: `networking_enabled=` (`Enable`), `wireless_enabled=`; raise `PermissionDenied` with a hint pointing to the polkit docs
+- [x] `permissions` returns a hash like `{"org.freedesktop.NetworkManager.enable-disable-wifi" => :yes}` with symbol values
 
 **Verification:**
-- [ ] Unit tests for each reader and for permission-denied handling
-- [ ] `NM_DESTRUCTIVE=1 bundle exec rake test:integration`: toggle the Wi-Fi radio off and on, and confirm it is restored
+- [x] Unit tests for each reader and for permission-denied handling
+- [ ] `NM_DESTRUCTIVE=1 bundle exec rake test:integration`: toggle the Wi-Fi radio off and on, and confirm it is restored (tests written; **not yet run**, deferred by owner)
 
 **Dependencies:** T4
 **Files likely touched:** `lib/network_manager/client.rb`, `lib/network_manager/enums.rb`, `test/client_test.rb`, `test/integration/client_integration_test.rb`
 **Scope:** M
+
+**Outcome:** Added `permitted?`, `connectivity_check_enabled?` and a minimal `ActiveConnection` (T10 extends it). `PermissionDenied` messages point to the README "Permissions" section. Destructive Wi-Fi and networking toggle tests are written but not run yet.
 
 ### - [ ] Task 7: Devices and IP configuration — 7 h
 

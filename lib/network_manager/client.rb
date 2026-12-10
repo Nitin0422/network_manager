@@ -85,6 +85,26 @@ module NetworkManager
       Enums.symbol(Enums::CONNECTIVITY, call_method("CheckConnectivity").first)
     end
 
+    # Enables or disables all networking. Disabling deactivates every
+    # connection on the machine. Setting the current value is a no-op.
+    # @param enabled [Boolean]
+    # @raise [PermissionDenied] needs the polkit action +enable-disable-network+
+    def networking_enabled=(enabled)
+      enabled = boolean!(enabled)
+      return if networking_enabled? == enabled
+
+      call_method("Enable", "b", enabled)
+    rescue InvalidState
+      nil # changed concurrently to the requested value
+    end
+
+    # Turns the Wi-Fi radio on or off in software.
+    # @param enabled [Boolean]
+    # @raise [PermissionDenied] needs the polkit action +enable-disable-wifi+
+    def wireless_enabled=(enabled)
+      write_property("WirelessEnabled", "b", boolean!(enabled))
+    end
+
     # Closes the D-Bus connection. The client and the objects obtained from it
     # can't be used afterwards.
     # @return [void]
@@ -93,6 +113,12 @@ module NetworkManager
     end
 
     private
+
+    def boolean!(value)
+      return value if value == true || value == false
+
+      raise ArgumentError, "expected true or false, got #{value.inspect}"
+    end
 
     def check_version!
       running = version

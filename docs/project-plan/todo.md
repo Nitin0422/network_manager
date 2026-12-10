@@ -173,18 +173,20 @@ objects, so users can inspect any interface and disconnect it.
 
 ## Phase 3 — Connection profiles (20 h)
 
-### - [ ] Task 8: Settings collection and profile reading — 6 h
+### - [x] Task 8: Settings collection and profile reading — 6 h
 
 **Description:** Read access to saved connection profiles via NM's Settings object.
 
 **Acceptance criteria:**
-- [ ] `client.settings.connections`, `find(uuid:)`, `find(id:)`, and `client.settings.hostname`
-- [ ] `Connection#settings` returns the decoded hash, with `id`, `uuid`, `type`, `autoconnect?`, `unsaved?`, `filename` and `flags` shortcuts
-- [ ] `Connection#secrets(setting)` returns secrets (via `GetSecrets`) only when called explicitly; raises `PermissionDenied` when not authorised
+- [x] `client.settings.connections`, `find(uuid:)`, `find(id:)`, and `client.settings.hostname`
+- [x] `Connection#settings` returns the decoded hash, with `id`, `uuid`, `type`, `autoconnect?`, `unsaved?`, `filename` and `flags` shortcuts
+- [x] `Connection#secrets(setting)` returns secrets (via `GetSecrets`) only when called explicitly; raises `PermissionDenied` when not authorised
 
 **Verification:**
-- [ ] Unit tests with a fake bus
-- [ ] Integration: profiles listed match `nmcli -t -f UUID connection`
+- [x] Unit tests with a fake bus
+- [x] Integration: profiles listed match `nmcli -t -f UUID connection`
+
+**Outcome:** `find` returns nil when nothing matches; names are not unique, so `find(id:)` returns the first match. `secrets(setting)` returns only that setting's secrets, `{}` when none are available, and raises `NotFound` when the profile lacks the setting. `autoconnect?` is true when NetworkManager omits the key (its default). `flags` is an array of symbols (new `Enums.flags`). `PermissionDenied` for secrets is covered by unit tests only.
 
 **Dependencies:** T5, T6
 **Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `test/settings_test.rb`, `test/integration/settings_integration_test.rb`

@@ -212,27 +212,29 @@ with sensible defaults and validation errors surfaced clearly.
 **Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `lib/network_manager/profile_builder.rb`, `test/profile_builder_test.rb`, `test/integration/profile_crud_integration_test.rb`
 **Scope:** M
 
-### - [ ] Task 10: Activate, deactivate and active connections — 6 h
+### - [x] Task 10: Activate, deactivate and active connections — 6 h
 
 **Description:** Activate saved profiles on devices and inspect or tear down active
 connections.
 
 **Acceptance criteria:**
-- [ ] `client.activate(connection, device: nil)` returns an `ActiveConnection`; `client.deactivate(active)` and `active.deactivate`
-- [ ] `ActiveConnection` exposes `id`, `uuid`, `type`, `state`, `state_reason`, `devices`, `connection`, `default?`, `ip4_config`, `vpn?`
-- [ ] Activation errors (incompatible device, missing profile) raise typed exceptions
+- [x] `client.activate(connection, device: nil)` returns an `ActiveConnection`; `client.deactivate(active)` and `active.deactivate`
+- [x] `ActiveConnection` exposes `id`, `uuid`, `type`, `state`, `state_reason`, `devices`, `connection`, `default?`, `ip4_config`, `vpn?`
+- [x] Activation errors (incompatible device, missing profile) raise typed exceptions
 
 **Verification:**
-- [ ] Unit tests
-- [ ] Integration: activate `nmrb-test-eth` on `nmrb-dummy0` → poll until `:activated` → deactivate
+- [x] Unit tests
+- [x] Integration: activate `nmrb-test-eth` on `nmrb-veth0` → poll until `:activated` → deactivate
+
+**Outcome:** Tested on `nmrb-veth0`, because NetworkManager rejects Ethernet profiles on dummy devices. It also reports incompatible devices as "unknown connection/device", so `activate` checks that both exist and raises `ActivationFailed` (`NotFound` only when one is really missing). `state` is `:deactivated` once NetworkManager has removed the object. `state_reason` is the device's reason: the active connection's own reason is only sent in its `StateChanged` signal, which T12/T13 must use. `type` now returns symbols like `Connection#type`.
 
 **Dependencies:** T7, T9
 **Files likely touched:** `lib/network_manager/active_connection.rb`, `lib/network_manager/client.rb`, `test/active_connection_test.rb`, `test/integration/activation_integration_test.rb`
 **Scope:** M
 
 ### Checkpoint M2: after Tasks 6–10 (end of week 1)
-- [ ] All unit and integration tests pass; `standardrb` is clean
-- [ ] End to end on a dummy device: inspect → create profile → activate → read IP config → deactivate → delete
+- [x] All unit and integration tests pass; `standardrb` is clean (opt-in destructive tests not run)
+- [x] End to end on `nmrb-veth0`: inspect → create profile → activate → read IP config → deactivate → delete
 - [ ] Hours spent vs 56 h planned; apply the descope order if more than 8 h over
 
 ---
@@ -289,7 +291,7 @@ meaningful reason. Wi-Fi connect and the profile examples depend on this.
 
 **Verification:**
 - [ ] Unit tests for the success, failure-reason and timeout paths
-- [ ] Integration: activation on the dummy device succeeds; a profile bound to a missing interface fails with a typed reason
+- [ ] Integration: activation on `nmrb-veth0` succeeds; a profile bound to a missing interface fails with a typed reason
 
 **Dependencies:** T12
 **Files likely touched:** `lib/network_manager/active_connection.rb`, `lib/network_manager/client.rb`, `test/activation_wait_test.rb`, `test/integration/activation_wait_integration_test.rb`

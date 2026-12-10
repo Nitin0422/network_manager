@@ -91,5 +91,15 @@ module NetworkManager
     def destructive!
       skip "changes global network state: set NM_DESTRUCTIVE=1 to run" unless destructive_enabled?
     end
+
+    # Polls the block until it returns a truthy value; false on timeout.
+    def wait_for(timeout: 10)
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      until yield
+        return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+        sleep 0.2
+      end
+      true
+    end
   end
 end

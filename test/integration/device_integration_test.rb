@@ -98,13 +98,4 @@ class DeviceIntegrationTest < NetworkManager::IntegrationTest
       "ipv4.dns-search", "nmrb.test", "ipv4.routes", "10.89.0.0/16 10.88.0.1 50", "ipv6.method", "disabled")
     nmcli("connection", "up", PROFILE)
   end
-
-  def wait_for(timeout: 10)
-    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
-    until yield
-      return false if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
-      sleep 0.2
-    end
-    true
-  end
 end

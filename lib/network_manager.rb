@@ -21,6 +21,7 @@ require_relative "network_manager/raw_value"
 require_relative "network_manager/settings_types"
 require_relative "network_manager/settings_schema"
 require_relative "network_manager/settings_codec"
+require_relative "network_manager/profile_builder"
 require_relative "network_manager/connection"
 require_relative "network_manager/settings"
 

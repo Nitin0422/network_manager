@@ -17,6 +17,7 @@ class DocsTest < Minitest::Test
   end
 
   def test_code_in_the_documentation_is_valid_ruby
+    verbose, $VERBOSE = $VERBOSE, nil # example lines like `nm.version # => "1.46.0"` cause warnings
     %w[README.md docs/SETTINGS.md].each do |file|
       File.read("#{ROOT}/#{file}").scan(/^```ruby\n(.*?)^```/m).flatten.each do |code|
         RubyVM::InstructionSequence.compile(code, file)
@@ -24,6 +25,8 @@ class DocsTest < Minitest::Test
         flunk "#{file}: #{e.message}\n#{code}"
       end
     end
+  ensure
+    $VERBOSE = verbose
   end
 
   def test_events_in_the_readme_exist

@@ -7,6 +7,10 @@ module NetworkManager
   #
   # NetworkManager removes the object soon after the connection is deactivated.
   # From then on {#state} is +:deactivated+ and the other readers raise {NotFound}.
+  #
+  # Events (see {DBusObject#on}):
+  # - +:state_changed+ passes the new state and the reason, e.g. +:deactivated,
+  #   :no_secrets+ (see {#state} and {Enums::ACTIVE_CONNECTION_STATE_REASON})
   class ActiveConnection < DBusObject
     dbus_interface "org.freedesktop.NetworkManager.Connection.Active"
 
@@ -46,6 +50,10 @@ module NetworkManager
     #   @return [IPConfig::IPv6, nil] see {Device#ip4_config}, also about timing
     dbus_property(:ip6_config, "Ip6Config") { |path| IPConfig::IPv6.at(bus, path) }
 
+    dbus_event(:state_changed, "StateChanged") do |state, reason|
+      [Enums.symbol(Enums::ACTIVE_CONNECTION_STATE, state), Enums.symbol(Enums::ACTIVE_CONNECTION_STATE_REASON, reason)]
+    end
+
     # @return [Symbol, Integer] e.g. +:activated+ (see {Enums::ACTIVE_CONNECTION_STATE})
     def state
       Enums.symbol(Enums::ACTIVE_CONNECTION_STATE, read_property("State"))
@@ -54,7 +62,8 @@ module NetworkManager
     end
 
     # Why the connection's device is in its current state. NetworkManager has
-    # no such property for the connection itself; it only sends the reason in a signal.
+    # no such property for the connection itself; its own reason is only passed
+    # to the +:state_changed+ event.
     # @return [Symbol, Integer, nil] see {Enums::DEVICE_STATE_REASON}; nil when
     #   the connection has no device (any more)
     def state_reason

@@ -282,28 +282,30 @@ on NM signals and `PropertiesChanged`.
 **Files likely touched:** `lib/network_manager/subscription.rb`, `lib/network_manager/dbus_object.rb`, `lib/network_manager/{client,device,settings,active_connection}.rb`, `test/subscription_test.rb`, `test/integration/events_integration_test.rb`
 **Scope:** M
 
-### - [ ] Task 13: Activation outcome helpers — 4 h
+### - [x] Task 13: Activation outcome helpers — 4 h
 
 **Description:** Let callers wait for an activation to succeed or fail with a
 meaningful reason. Wi-Fi connect and the profile examples depend on this.
 
 **Acceptance criteria:**
-- [ ] `active.wait_until_activated(timeout: 30)` returns `self` on `:activated`; raises `ActivationFailed` with `reason` (e.g. `:no_secrets`, `:login_failed`) on deactivation, or `Timeout`
-- [ ] Works whether or not the user has started the event loop (runs a private loop if none is active)
-- [ ] `client.activate(..., wait: true)` convenience option
-- [ ] Waiting for `:activated` also waits until the device's IP config is published (NM lags ~200 ms behind the state change; found in T7)
+- [x] `active.wait_until_activated(timeout: 30)` returns `self` on `:activated`; raises `ActivationFailed` with `reason` (e.g. `:no_secrets`, `:login_failed`) on deactivation, or `Timeout`
+- [x] Works whether or not the user has started the event loop (runs a private loop if none is active)
+- [x] `client.activate(..., wait: true)` convenience option
+- [x] Waiting for `:activated` also waits until the device's IP config is published (NM lags ~200 ms behind the state change; found in T7)
 
 **Verification:**
-- [ ] Unit tests for the success, failure-reason and timeout paths
-- [ ] Integration: activation on `nmrb-veth0` succeeds; a profile bound to a missing interface fails with a typed reason
+- [x] Unit tests for the success, failure-reason and timeout paths
+- [x] Integration: activation on `nmrb-veth0` succeeds; a profile bound to a missing interface fails with a typed reason
+
+**Outcome:** Every wait opens its own short-lived signal connection and reads it on the calling thread, so it doesn't use the event loop at all and also works in callbacks. NetworkManager's own reason is nearly always `:device_disconnected`, so the device's failure reason is used instead (`:no_secrets`, `:ip_config_unavailable`). `activate(wait: true)` listens before it starts, so no reason is missed. An unsuitable device gives `reason: :no_suitable_device`. A timeout leaves the activation running. Missing IP configuration is not a failure: the wait gives up on it after 2 s. **For T15:** with a wrong Wi-Fi password NetworkManager doesn't fail; it keeps asking for a new one (device `:need_auth`, reason `:supplicant_disconnect`) for over 60 s.
 
 **Dependencies:** T12
 **Files likely touched:** `lib/network_manager/active_connection.rb`, `lib/network_manager/client.rb`, `test/activation_wait_test.rb`, `test/integration/activation_wait_integration_test.rb`
 **Scope:** S
 
 ### Checkpoint M3: after Tasks 11–13
-- [ ] All tests pass; threading behaviour matches `docs/decisions/0001-threading.md`
-- [ ] **Public API review** (risk R9): naming, return types, exception classes
+- [x] All tests pass; threading behaviour matches `docs/decisions/0001-threading.md` (opt-in destructive tests not run)
+- [x] **Public API review** (risk R9): naming, return types, exception classes (approved 2026-12-10). Removed `ActiveConnection#state_reason` from T10: it returned the device's reason, which can differ from the one `:state_changed` passes. Use `active.devices.first.state_reason`.
 
 ---
 

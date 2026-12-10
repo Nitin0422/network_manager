@@ -106,8 +106,8 @@ module NetworkManager
       value
     end
 
-    def call_method(member, signature = "", *args, interface: dbus_interface)
-      bus.call(path, interface, member, signature, *args)
+    def call_method(member, signature = "", *args, interface: dbus_interface, exact: false)
+      bus.call(path, interface, member, signature, *args, exact: exact)
     end
   end
 end

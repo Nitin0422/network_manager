@@ -14,6 +14,11 @@ module NetworkManager
     UNKNOWN_UUID = "org.freedesktop.NetworkManager.Settings.InvalidConnection"
     private_constant :UNKNOWN_UUID
 
+    # AddConnection2 flags.
+    TO_DISK = 0x1
+    IN_MEMORY = 0x2
+    private_constant :TO_DISK, :IN_MEMORY
+
     dbus_interface "org.freedesktop.NetworkManager.Settings"
 
     # @!method hostname
@@ -44,6 +49,38 @@ module NetworkManager
       raise ArgumentError, "give exactly one of uuid: and id:" unless uuid.nil? ^ id.nil?
 
       uuid ? find_by_uuid(uuid) : find_by_id(id)
+    end
+
+    # Creates a profile.
+    #
+    #   nm.settings.add(type: :ethernet, id: "office", interface_name: "eth0",
+    #     ipv4: {addresses: ["10.0.0.5/24"], gateway: "10.0.0.1", dns: ["1.1.1.1"]})
+    #   nm.settings.add(type: :wifi, id: "Home", ssid: "Home", password: "hunter22")
+    #
+    # Defaults: a random UUID, any interface, and automatic IPv4 and IPv6, or
+    # +method: :manual+ when +addresses+ are given without a method.
+    #
+    # NetworkManager may activate the new profile right away. To prevent that,
+    # pass <tt>connection: {autoconnect: false}</tt>.
+    #
+    # @param type [Symbol] +:ethernet+ or +:wifi+
+    # @param id [String] the profile's name
+    # @param persist [Boolean] false keeps the profile in memory only, until
+    #   NetworkManager stops or the machine restarts
+    # @param opts [Hash] settings in the format of {Connection#settings}, e.g.
+    #   +ipv4:+, +wifi:+, +connection:+, and the shortcuts below
+    # @option opts [String] :interface_name only use the profile on this interface
+    # @option opts [String] :ssid Wi-Fi network name
+    # @option opts [String, Secret] :password WPA password. Implies +key_mgmt:
+    #   :wpa_psk+; for WPA3 add <tt>wifi_security: {key_mgmt: :sae}</tt>
+    # @return [Connection]
+    # @raise [ArgumentError] unsupported type, or Wi-Fi shortcuts on another type
+    # @raise [InvalidSettings] the message names the invalid property
+    # @raise [PermissionDenied]
+    def add(type:, id:, persist: true, **opts)
+      profile = SettingsCodec.encode(ProfileBuilder.build(type: type, id: id, **opts))
+      path, = call_method("AddConnection2", "a{sa{sv}}ua{sv}", profile, persist ? TO_DISK : IN_MEMORY, {})
+      Connection.new(bus, path)
     end
 
     private

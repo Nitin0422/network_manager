@@ -192,19 +192,21 @@ objects, so users can inspect any interface and disconnect it.
 **Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `test/settings_test.rb`, `test/integration/settings_integration_test.rb`
 **Scope:** M
 
-### - [ ] Task 9: Profile create, update, delete — 8 h
+### - [x] Task 9: Profile create, update, delete — 8 h
 
 **Description:** Idiomatic creation and modification of Ethernet and Wi-Fi profiles,
 with sensible defaults and validation errors surfaced clearly.
 
 **Acceptance criteria:**
-- [ ] `settings.add(type: :ethernet | :wifi, id:, **opts, persist: true)` uses `AddConnection2` (in-memory when `persist: false`) and fills defaults (uuid, `interface-name`, IPv4 auto)
-- [ ] `connection.update(partial_hash)` deep-merges with the current settings and uses `Update2`, preserving unknown keys; `connection.delete`
-- [ ] Invalid settings raise `InvalidSettings`, including NM's property path and message
+- [x] `settings.add(type: :ethernet | :wifi, id:, **opts, persist: true)` uses `AddConnection2` (in-memory when `persist: false`) and fills defaults (uuid, `interface-name`, IPv4 auto)
+- [x] `connection.update(partial_hash)` deep-merges with the current settings and uses `Update2`, preserving unknown keys; `connection.delete`
+- [x] Invalid settings raise `InvalidSettings`, including NM's property path and message
 
 **Verification:**
-- [ ] Unit tests for defaults, merging and error mapping
-- [ ] Integration: create → update IPv4 to manual → read back → delete, for `nmrb-test-eth` and an `nmrb-test-wifi` profile; no leftover profiles
+- [x] Unit tests for defaults, merging and error mapping
+- [x] Integration: create → update IPv4 to manual → read back → delete, for `nmrb-test-eth` and an `nmrb-test-wifi` profile; no leftover profiles
+
+**Outcome:** `add` also takes `ssid:` and `password:` shortcuts (WPA2 by default; pass `key_mgmt: :sae` for WPA3). Static addresses imply `method: :manual`. `interface_name` has no default: without it the profile fits any interface. In `update`, nil removes a property or setting, and the profile stays on disk or in memory as it was. NetworkManager forgets all other secrets when an update contains one, so `update` carries them over. Codec errors no longer show rejected secret values.
 
 **Dependencies:** T8
 **Files likely touched:** `lib/network_manager/settings.rb`, `lib/network_manager/connection.rb`, `lib/network_manager/profile_builder.rb`, `test/profile_builder_test.rb`, `test/integration/profile_crud_integration_test.rb`

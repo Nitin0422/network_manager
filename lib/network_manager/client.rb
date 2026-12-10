@@ -101,6 +101,39 @@ module NetworkManager
       Settings.new(bus)
     end
 
+    # Activates a saved profile. Returns as soon as NetworkManager accepts the
+    # request; the connection is then +:activating+ and may still fail, so
+    # check {ActiveConnection#state}.
+    #
+    # If the profile is already active on the device, it is activated again.
+    #
+    #   active = nm.activate(nm.settings.find(id: "office"), device: nm.device("eth0"))
+    #   active.state # => :activating
+    #
+    # @param connection [Connection]
+    # @param device [Device, nil] nil lets NetworkManager choose a suitable device
+    # @return [ActiveConnection]
+    # @raise [ActivationFailed] the profile doesn't fit the device, or no device suits it
+    # @raise [NotFound] the profile or the device doesn't exist any more
+    # @raise [PermissionDenied]
+    def activate(connection, device: nil)
+      path, = call_method("ActivateConnection", "ooo", connection.path, device&.path || "/", "/")
+      ActiveConnection.new(bus, path)
+    rescue NotFound => e
+      # NetworkManager answers "unknown connection/device" for incompatible ones too.
+      raise unless [connection, device].compact.all? { |object| exists?(object) }
+
+      raise ActivationFailed.new(e.message, dbus_name: e.dbus_name)
+    end
+
+    # Deactivates an active connection.
+    # @param active [ActiveConnection]
+    # @return [void]
+    # @see ActiveConnection#deactivate
+    def deactivate(active)
+      active.deactivate
+    end
+
     # Asks NetworkManager to re-check connectivity now and returns the result.
     # If connectivity checking is disabled, this returns the current state.
     # @return [Symbol, Integer] see {Enums::CONNECTIVITY}
@@ -160,6 +193,13 @@ module NetworkManager
     end
 
     private
+
+    def exists?(object)
+      bus.get_all_properties(object.path, object.dbus_interface)
+      true
+    rescue NotFound
+      false
+    end
 
     def boolean!(value)
       return value if value == true || value == false

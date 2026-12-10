@@ -81,6 +81,21 @@ module NetworkManager
       super(bus, PATH)
     end
 
+    # @return [Array<Device>] devices NetworkManager currently knows about
+    def devices
+      call_method("GetDevices").first.map { |path| Device.for(bus, path) }
+    end
+
+    # Finds a device by interface name.
+    # @param name [String] e.g. "eth0", "wlan0"
+    # @return [Device, nil]
+    def device(name)
+      path, = call_method("GetDeviceByIpIface", "s", name)
+      Device.for(bus, path)
+    rescue NotFound
+      devices.find { |device| device.interface == name }
+    end
+
     # Asks NetworkManager to re-check connectivity now and returns the result.
     # If connectivity checking is disabled, this returns the current state.
     # @return [Symbol, Integer] see {Enums::CONNECTIVITY}

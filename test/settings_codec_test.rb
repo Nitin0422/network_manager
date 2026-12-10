@@ -213,4 +213,12 @@ class SettingsCodecTest < Minitest::Test
     assert_raises(NetworkManager::InvalidSettings) { encode([]) }
     assert_raises(NetworkManager::InvalidSettings) { encode(connection: "x") }
   end
+
+  def test_invalid_secret_is_not_shown_in_the_error
+    error = assert_raises(NetworkManager::InvalidSettings) do
+      NetworkManager::SettingsCodec.encode(wifi_security: {psk: 12345678})
+    end
+    assert_match(/802-11-wireless-security\.psk/, error.message)
+    refute_includes error.message, "12345678"
+  end
 end

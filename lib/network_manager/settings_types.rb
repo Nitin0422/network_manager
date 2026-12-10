@@ -43,6 +43,14 @@ module NetworkManager
       end
     end
 
+    # Never shows the rejected value, which may be a real password.
+    def secret_encode(path, value)
+      return value.reveal if value.is_a?(Secret)
+      return value if value.is_a?(String)
+
+      raise InvalidSettings, "#{path}: expected a String or NetworkManager::Secret, got #{value.class}"
+    end
+
     # :manual <-> "manual", :wpa_psk <-> "wpa-psk"
     def enum_encode(path, value)
       value.is_a?(Symbol) ? value.to_s.tr("_", "-") : string(path, value)
@@ -172,7 +180,7 @@ module NetworkManager
         connection_type: Type.new("s",
           ->(p, v) { (v.is_a?(Symbol) && CONNECTION_TYPES[v]) || enum_encode(p, v) },
           ->(v) { CONNECTION_TYPES.key(v) || enum_decode(v) }),
-        secret: Type.new("s", ->(p, v) { v.is_a?(Secret) ? v.reveal : string(p, v) }, ->(v) { Secret.new(v) }),
+        secret: Type.new("s", ->(p, v) { secret_encode(p, v) }, ->(v) { Secret.new(v) }),
         mac: Type.new("ay", ->(p, v) { mac_encode(p, v) }, ->(v) { mac_decode(v) }),
         ssid: Type.new("ay", ->(p, v) { ssid_encode(p, v) }, ->(v) { ssid_decode(v) }),
         ipv4_addresses: ip_list.call("aa{sv}", :ipv4, method(:address_encode), method(:address_decode)),

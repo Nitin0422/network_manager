@@ -241,20 +241,22 @@ connections.
 
 ## Phase 4 — Monitoring (16 h)
 
-### - [ ] Task 11: Event loop — `run`, `run_in_background`, `stop` — 6 h
+### - [x] Task 11: Event loop — `run`, `run_in_background`, `stop` — 6 h
 
 **Description:** Implement the event loop according to the T3 decision: a blocking
 loop and a single managed background thread, both stoppable, with the property cache
 kept live while the loop runs.
 
 **Acceptance criteria:**
-- [ ] `client.run` blocks until `client.stop` (callable from a callback or another thread); `run_in_background` returns immediately and `stop` joins the thread within 1 s
-- [ ] API calls from the main thread are safe while the background loop runs, as decided in T3
-- [ ] Exceptions raised in callbacks go to `client.on_error` (default: warn to stderr) and the loop keeps running
+- [x] `client.run` blocks until `client.stop` (callable from a callback or another thread); `run_in_background` returns immediately and `stop` joins the thread within 1 s
+- [x] API calls from the main thread are safe while the background loop runs, as decided in T3
+- [x] Exceptions raised in callbacks go to `client.on_error` (default: warn to stderr) and the loop keeps running
 
 **Verification:**
-- [ ] Unit tests with a fake signal source: start/stop and error isolation
-- [ ] Integration: background loop running + 50 concurrent property reads → no deadlock
+- [x] Unit tests with a fake signal source: start/stop and error isolation
+- [x] Integration: background loop running + 50 concurrent property reads → no deadlock
+
+**Outcome:** `EventLoop` is owned by `Bus`, and `SignalBus` receives all NetworkManager signals on its own connection (see the ADR addendum). `stop` returns false from a callback, or when a callback takes over 1 s. A lost bus connection raises `DaemonUnavailable` from `run`, or goes to `on_error` in the background. Also added `client.running?`. Fixed a cache race where data loaded during an invalidation was kept. T12 builds on the internal `EventLoop#subscribe`.
 
 **Dependencies:** T3, T10
 **Files likely touched:** `lib/network_manager/event_loop.rb`, `lib/network_manager/client.rb`, `test/event_loop_test.rb`, `test/integration/event_loop_integration_test.rb`

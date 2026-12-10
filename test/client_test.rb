@@ -72,6 +72,12 @@ class ClientTest < Minitest::Test
     assert_equal "1.20.0", client.version
   end
 
+  def test_settings_returns_the_profile_collection
+    settings = client.settings
+    assert_instance_of NetworkManager::Settings, settings
+    assert_same @bus, settings.bus
+  end
+
   def test_close_closes_bus
     bus = bus_with_version("1.46.0")
     NetworkManager::Client.connect(bus: bus).close

@@ -17,7 +17,16 @@ class EnumsTest < Minitest::Test
     assert_equal "maybe", E.symbol(E::PERMISSION, "maybe")
   end
 
+  def test_flags_are_split_into_symbols
+    assert_equal [], E.flags(E::CONNECTION_FLAGS, 0)
+    assert_equal %i[unsaved volatile], E.flags(E::CONNECTION_FLAGS, 0x5)
+  end
+
+  def test_unknown_flags_are_returned_as_integers
+    assert_equal [:external, 0x40], E.flags(E::CONNECTION_FLAGS, 0x48)
+  end
+
   def test_tables_are_frozen
-    [E::STATE, E::CONNECTIVITY, E::ACTIVE_CONNECTION_STATE, E::PERMISSION].each { |t| assert_predicate t, :frozen? }
+    [E::STATE, E::CONNECTIVITY, E::ACTIVE_CONNECTION_STATE, E::CONNECTION_FLAGS, E::PERMISSION].each { |t| assert_predicate t, :frozen? }
   end
 end

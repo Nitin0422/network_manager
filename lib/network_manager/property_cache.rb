@@ -13,12 +13,23 @@ module NetworkManager
       @mutex = Mutex.new
       @entries = {}
       @generations = Hash.new(0)
+      @epoch = 0
       @live = false
+      @suspended = false
     end
 
     # @return [Boolean] whether cached values are trusted
     def live?
-      @live
+      @live && !@suspended
+    end
+
+    # Sends reads to D-Bus while the block runs. Used while the thread that
+    # calls {#update} is busy. Entries are kept.
+    def suspend
+      @suspended = true
+      yield
+    ensure
+      @suspended = false
     end
 
     # Turning the cache off also empties it.
@@ -26,7 +37,7 @@ module NetworkManager
     def live=(value)
       @mutex.synchronize do
         @live = value ? true : false
-        @entries.clear unless @live
+        forget_all unless @live
       end
     end
 
@@ -42,11 +53,11 @@ module NetworkManager
       key = [path, interface]
       generation = @mutex.synchronize do
         return @entries[key].dup if @entries.key?(key)
-        @generations[key]
+        [@epoch, @generations[key]]
       end
       loaded = yield
       @mutex.synchronize do
-        @entries[key] = loaded.dup if @live && @generations[key] == generation
+        @entries[key] = loaded.dup if @live && [@epoch, @generations[key]] == generation
       end
       loaded
     end
@@ -68,12 +79,19 @@ module NetworkManager
     # @param path [String, nil]
     def invalidate(path = nil)
       @mutex.synchronize do
-        keys = path ? @entries.keys.select { |(p, _)| p == path } : @entries.keys
-        keys.each do |key|
-          @entries.delete(key)
-          @generations[key] += 1
-        end
+        next forget_all unless path
+
+        @epoch += 1 # also affects loads in progress, which have no entry yet
+        [@entries, @generations].each { |table| table.delete_if { |(entry_path, _), _| entry_path == path } }
       end
+    end
+
+    private
+
+    def forget_all
+      @epoch += 1
+      @entries.clear
+      @generations.clear
     end
   end
 end

@@ -68,6 +68,39 @@ class PropertyCacheTest < Minitest::Test
     assert_equal 2, @loads
   end
 
+  def test_invalidate_during_load_prevents_caching_stale_data
+    [PATH, nil].each do |path|
+      @cache.live = true
+      @cache.fetch(PATH, IFACE) do
+        @cache.invalidate(path) # object removed or NetworkManager restarted mid-GetAll
+        {"State" => 1}
+      end
+      assert_equal 100, load["State"]
+      @cache.live = false
+    end
+  end
+
+  def test_invalidate_path_keeps_other_objects
+    @cache.live = true
+    load
+    @cache.invalidate("/other")
+    load
+    assert_equal 1, @loads
+  end
+
+  def test_suspended_cache_loads_but_keeps_its_entries
+    @cache.live = true
+    load
+    @cache.suspend do
+      refute_predicate @cache, :live?
+      load
+      @cache.update(PATH, IFACE, {"State" => 30})
+    end
+    assert_equal 2, @loads
+    assert_equal 30, load["State"]
+    assert_equal 2, @loads
+  end
+
   def test_turning_off_clears_entries
     @cache.live = true
     load

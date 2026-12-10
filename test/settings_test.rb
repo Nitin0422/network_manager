@@ -65,6 +65,40 @@ class SettingsTest < Minitest::Test
     assert_raises(ArgumentError) { @settings.find(uuid: "u-1", id: "home") }
   end
 
+  def capture_add
+    @bus.on_method(PATH, IFACE, "AddConnection2") do |settings, flags, args|
+      @added = {settings: NetworkManager::SettingsCodec.decode(settings), flags: flags, args: args}
+      [profile(9), {}]
+    end
+  end
+
+  def test_add_returns_the_new_connection
+    capture_add
+    connection = @settings.add(type: :ethernet, id: "lab", interface_name: "eth0")
+
+    assert_equal NetworkManager::Connection.new(@bus, profile(9)), connection
+    assert_equal "lab", @added[:settings][:connection][:id]
+    assert_equal "eth0", @added[:settings][:connection][:interface_name]
+    assert_equal({}, @added[:args])
+  end
+
+  def test_add_saves_to_disk_unless_persist_is_false
+    capture_add
+    @settings.add(type: :ethernet, id: "lab")
+    assert_equal 0x1, @added[:flags]
+    @settings.add(type: :ethernet, id: "lab", persist: false)
+    assert_equal 0x2, @added[:flags]
+  end
+
+  def test_add_reports_invalid_settings
+    message = "ipv4.method: method 'manual' requires at least an address or a route"
+    @bus.fail_method(PATH, IFACE, "AddConnection2", "#{CONNECTION_IFACE}.MissingProperty", message)
+    error = assert_raises(NetworkManager::InvalidSettings) do
+      @settings.add(type: :ethernet, id: "lab", ipv4: {method: :manual})
+    end
+    assert_equal message, error.message
+  end
+
   def test_hostname
     @bus.add_object(PATH, IFACE, "Hostname" => "laptop")
     assert_equal "laptop", @settings.hostname

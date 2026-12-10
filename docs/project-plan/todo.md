@@ -123,7 +123,7 @@ settings (risk R2).
 ### Checkpoint M1: after Tasks 1–5
 - [x] `bundle exec rake` and `bundle exec rake test:integration` pass
 - [x] Threading decision recorded and reflected in `Bus`/`DBusObject`
-- [ ] Review: is the codec's hash shape the public API we want?
+- [x] Review: is the codec's hash shape the public API we want? (approved 2026-12-09)
 
 ---
 

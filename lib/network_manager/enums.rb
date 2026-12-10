@@ -36,6 +36,16 @@ module NetworkManager
       4 => :deactivated
     }.freeze
 
+    # NMActiveConnectionStateReason: why an active connection changed its state
+    # (passed to its +:state_changed+ event).
+    ACTIVE_CONNECTION_STATE_REASON = {
+      0 => :unknown, 1 => :none, 2 => :user_disconnected, 3 => :device_disconnected,
+      4 => :service_stopped, 5 => :ip_config_invalid, 6 => :connect_timeout,
+      7 => :service_start_timeout, 8 => :service_start_failed, 9 => :no_secrets,
+      10 => :login_failed, 11 => :connection_removed, 12 => :dependency_failed,
+      13 => :device_realize_failed, 14 => :device_removed
+    }.freeze
+
     # NMDeviceType ({Device#type}).
     DEVICE_TYPE = {
       0 => :unknown, 1 => :ethernet, 2 => :wifi, 5 => :bluetooth, 6 => :olpc_mesh,

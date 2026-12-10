@@ -78,6 +78,61 @@ class ClientTest < Minitest::Test
     assert_same @bus, settings.bus
   end
 
+  # A client with one existing profile and one existing device.
+  def activation_setup
+    @client = client
+    @profile = NetworkManager::Connection.new(@bus, "/settings/1")
+    @device = NetworkManager::Device::Wired.new(@bus, "/devices/1")
+    @bus.add_object(@profile.path, @profile.dbus_interface)
+    @bus.add_object(@device.path, @device.dbus_interface)
+  end
+
+  def test_activate
+    activation_setup
+    requests = []
+    @bus.on_method(PATH, IFACE, "ActivateConnection") do |*args|
+      requests << args
+      ["/active/9"]
+    end
+
+    assert_equal NetworkManager::ActiveConnection.new(@bus, "/active/9"), @client.activate(@profile, device: @device)
+    @client.activate(@profile)
+    assert_equal [%w[/settings/1 /devices/1 /], %w[/settings/1 / /]], requests
+  end
+
+  def test_activate_on_an_incompatible_device_raises_activation_failed
+    activation_setup
+    @bus.fail_method(PATH, IFACE, "ActivateConnection", "#{IFACE}.UnknownConnection", "not compatible")
+    error = assert_raises(NetworkManager::ActivationFailed) { @client.activate(@profile, device: @device) }
+    assert_equal ["not compatible", "#{IFACE}.UnknownConnection"], [error.message, error.dbus_name]
+  end
+
+  def test_activate_without_a_suitable_device_raises_activation_failed
+    activation_setup
+    @bus.fail_method(PATH, IFACE, "ActivateConnection", "#{IFACE}.UnknownDevice")
+    assert_raises(NetworkManager::ActivationFailed) { @client.activate(@profile) }
+  end
+
+  def test_activate_with_a_missing_profile_or_device_raises_not_found
+    activation_setup
+    @bus.fail_method(PATH, IFACE, "ActivateConnection", "#{IFACE}.UnknownConnection")
+    gone = NetworkManager::Connection.new(@bus, "/settings/gone")
+    assert_raises(NetworkManager::NotFound) { @client.activate(gone, device: @device) }
+    gone = NetworkManager::Device::Wired.new(@bus, "/devices/gone")
+    assert_raises(NetworkManager::NotFound) { @client.activate(@profile, device: gone) }
+  end
+
+  def test_deactivate
+    requested = nil
+    active = NetworkManager::ActiveConnection.new(client.bus, "/active/9")
+    @bus.on_method(PATH, IFACE, "DeactivateConnection") do |path|
+      requested = path
+      []
+    end
+    assert_nil NetworkManager::Client.new(@bus).deactivate(active)
+    assert_equal "/active/9", requested
+  end
+
   def test_close_closes_bus
     bus = bus_with_version("1.46.0")
     NetworkManager::Client.connect(bus: bus).close

@@ -96,6 +96,11 @@ module NetworkManager
       devices.find { |device| device.interface == name }
     end
 
+    # @return [Settings] the saved connection profiles
+    def settings
+      Settings.new(bus)
+    end
+
     # Asks NetworkManager to re-check connectivity now and returns the result.
     # If connectivity checking is disabled, this returns the current state.
     # @return [Symbol, Integer] see {Enums::CONNECTIVITY}

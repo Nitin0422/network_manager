@@ -331,20 +331,22 @@ signal information.
 **Files likely touched:** `lib/network_manager/access_point.rb`, `lib/network_manager/device/wireless.rb`, `lib/network_manager/wifi.rb`, `test/access_point_test.rb`, `test/integration/wifi_scan_integration_test.rb`, `test/fixtures/hostapd/*.conf`
 **Scope:** M
 
-### - [ ] Task 15: Wi-Fi connect and disconnect — 10 h
+### - [x] Task 15: Wi-Fi connect and disconnect — 10 h
 
 **Description:** One-call Wi-Fi joining that reuses existing profiles, creates new
 ones through `AddAndActivateConnection`, and reports failures clearly.
 
 **Acceptance criteria:**
-- [ ] `client.wifi.connect(ssid, password: nil, device: nil, hidden: false, wait: true)` supports open, WPA2-PSK and WPA3-SAE; reuses a matching saved profile, otherwise creates one; returns an `ActiveConnection`
-- [ ] A wrong password raises `ActivationFailed` (reason `:no_secrets` / `:supplicant_failed`) and does not leave a broken new profile behind; an unknown SSID raises `NotFound`
-- [ ] `client.wifi.disconnect(device: nil)`; `client.wifi.enabled?` / `enabled=` delegate to the client
+- [x] `client.wifi.connect(ssid, password: nil, device: nil, hidden: false, wait: true)` supports open, WPA2-PSK and WPA3-SAE; reuses a matching saved profile, otherwise creates one; returns an `ActiveConnection`
+- [x] A wrong password raises `ActivationFailed` (reason `:no_secrets` / `:supplicant_failed`) and does not leave a broken new profile behind; an unknown SSID raises `NotFound`
+- [x] `client.wifi.disconnect(device: nil)`; `client.wifi.enabled?` / `enabled=` delegate to the client
 
 **Verification:**
-- [ ] Unit tests for profile matching and creation parameters
-- [ ] Integration (hwsim + hostapd): join open, WPA2 and WPA3 test APs; wrong-password case; disconnect
-- [ ] Manual check: join a real network on `wlo1` using `examples/wifi_connect.rb`
+- [x] Unit tests for profile matching and creation parameters
+- [x] Integration (hwsim + hostapd): join open, WPA2 and WPA3 test APs; wrong-password case; disconnect
+- [ ] Manual check: join a real network on `wlo1` using `examples/wifi_connect.rb` (owner)
+
+**Outcome:** NetworkManager never fails on a wrong WPA2 password (it asks for another one), and reports `:ssid_not_found` for a wrong WPA3 password. `connect` recognises both and raises `ActivationFailed` with `:no_secrets`. On failure a new profile is deleted and a saved one gets its old password back. A password for an open network is refused, since it may be an imitation. Saved profiles come from the device's `available_connections`. Also `timeout:`, and extra settings for new profiles. `:enterprise` and `:wep` need a saved profile.
 
 **Dependencies:** T9, T13, T14
 **Files likely touched:** `lib/network_manager/wifi.rb`, `lib/network_manager/profile_builder.rb`, `test/wifi_test.rb`, `test/integration/wifi_connect_integration_test.rb`, `test/fixtures/hostapd/*.conf`

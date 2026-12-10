@@ -72,7 +72,12 @@ class ErrorsTest < Minitest::Test
     received, = DBus::Message.new.unmarshall_buffer(outgoing.marshall) # params as a received reply has them
     error = NetworkManager::Errors.translate(DBus::Error.new(received))
     assert_instance_of NetworkManager::PermissionDenied, error
-    assert_equal "Not authorized to control networking.", error.message
+    assert_equal "Not authorized to control networking. #{NetworkManager::Errors::PERMISSION_HINT}", error.message
+  end
+
+  def test_only_permission_denied_gets_the_polkit_hint
+    assert_includes NetworkManager::Errors.for_name("#{NM}.Settings.PermissionDenied", "no").message, "Permissions"
+    refute_includes NetworkManager::Errors.for_name("#{NM}.UnknownDevice", "no").message, "Permissions"
   end
 
   def test_activation_failed_carries_reason

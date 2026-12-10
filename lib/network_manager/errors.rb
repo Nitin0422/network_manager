@@ -151,8 +151,14 @@ module NetworkManager
     # @param message [String, nil]
     # @return [NetworkManager::Error]
     def for_name(name, message = nil)
-      class_for(name).new(message || name, dbus_name: name)
+      klass = class_for(name)
+      text = message || name
+      text = "#{text} #{PERMISSION_HINT}" if klass == PermissionDenied
+      klass.new(text, dbus_name: name)
     end
+
+    # Appended to PermissionDenied messages.
+    PERMISSION_HINT = "(polkit denied this; see the \"Permissions\" section of the network_manager README)"
 
     # Translates a ruby-dbus error into the gem's exception hierarchy.
     # @param error [DBus::Error]

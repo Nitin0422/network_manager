@@ -39,6 +39,9 @@ module NetworkManager
     # @return [PropertyCache]
     attr_reader :property_cache
 
+    # @return [EventLoop] receives signals on its own connection when run
+    attr_reader :event_loop
+
     # @param connection_factory [#call] returns a connected ruby-dbus BusConnection
     # @raise [DaemonUnavailable] if the system bus cannot be reached
     def initialize(connection_factory: -> { DBus::ASystemBus.new })
@@ -46,6 +49,7 @@ module NetworkManager
       @connection.message_queue.singleton_class.prepend(RawCapture) if @connection.respond_to?(:message_queue)
       @lock = FairLock.new
       @property_cache = PropertyCache.new
+      @event_loop = EventLoop.new(@property_cache)
     end
 
     # Calls a D-Bus method and returns its out parameters.

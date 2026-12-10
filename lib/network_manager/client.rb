@@ -16,6 +16,40 @@ module NetworkManager
     #   @return [String] NetworkManager daemon version, e.g. "1.46.0"
     dbus_property :version, "Version"
 
+    # @!method state
+    #   @return [Symbol, Integer] overall networking state, e.g. +:connected_global+
+    #     (see {Enums::STATE})
+    dbus_property(:state, "State") { |value| Enums.symbol(Enums::STATE, value) }
+
+    # @!method connectivity
+    #   @return [Symbol, Integer] last known connectivity, e.g. +:full+, +:portal+
+    #     (see {Enums::CONNECTIVITY})
+    dbus_property(:connectivity, "Connectivity") { |value| Enums.symbol(Enums::CONNECTIVITY, value) }
+
+    # @!method connectivity_check_enabled?
+    #   @return [Boolean] whether NetworkManager periodically checks connectivity
+    dbus_property :connectivity_check_enabled?, "ConnectivityCheckEnabled"
+
+    # @!method networking_enabled?
+    #   @return [Boolean] whether networking is enabled (see {#networking_enabled=})
+    dbus_property :networking_enabled?, "NetworkingEnabled"
+
+    # @!method wireless_enabled?
+    #   @return [Boolean] whether the Wi-Fi radio is enabled in software
+    dbus_property :wireless_enabled?, "WirelessEnabled"
+
+    # @!method wireless_hardware_enabled?
+    #   @return [Boolean] whether the Wi-Fi radio is enabled by its hardware switch
+    dbus_property :wireless_hardware_enabled?, "WirelessHardwareEnabled"
+
+    # @!method primary_connection
+    #   @return [ActiveConnection, nil] the connection that owns the default route
+    dbus_property(:primary_connection, "PrimaryConnection") { |path| ActiveConnection.new(bus, path) unless path == "/" }
+
+    # @!method active_connections
+    #   @return [Array<ActiveConnection>] all active connections
+    dbus_property(:active_connections, "ActiveConnections") { |paths| paths.map { |path| ActiveConnection.new(bus, path) } }
+
     # Connects to NetworkManager on the system bus.
     #
     # @param skip_version_check [Boolean] allow NetworkManager older than

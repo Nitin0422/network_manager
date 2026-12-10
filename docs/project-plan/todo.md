@@ -361,18 +361,20 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 
 ## Phase 6 — Docs and release (10 h)
 
-### - [ ] Task 16: API documentation, README and examples — 6 h
+### - [x] Task 16: API documentation, README and examples — 6 h
 
 **Description:** Make the gem usable without reading the source.
 
 **Acceptance criteria:**
-- [ ] All public classes and methods have YARD docs (`yard stats --list-undoc` reports 0 undocumented public objects)
-- [ ] README: install, requirements, polkit setup, a quick start for each feature area, events and threading notes, error handling, and the deferred-features roadmap
-- [ ] `examples/` contains runnable `status.rb`, `wifi_scan.rb`, `wifi_connect.rb`, `profiles.rb`, `monitor.rb`
+- [x] All public classes and methods have YARD docs (`yard stats --list-undoc` reports 0 undocumented public objects)
+- [x] README: install, requirements, polkit setup, a quick start for each feature area, events and threading notes, error handling, and the deferred-features roadmap
+- [x] `examples/` contains runnable `status.rb`, `wifi_scan.rb`, `wifi_connect.rb`, `profiles.rb`, `monitor.rb`
 
 **Verification:**
-- [ ] `bundle exec yard stats --list-undoc`
-- [ ] Manual check: each example runs successfully on the dev machine
+- [x] `bundle exec yard stats --list-undoc`
+- [x] Manual check: each example runs successfully on the dev machine
+
+**Outcome:** Internal classes are hidden with `--hide-api private`; the public API is 100% documented. The settings format had only been described in an internal class, so `docs/SETTINGS.md` lists every setting. `test/docs_test.rb` checks that it is complete, that Ruby code in the docs is valid, and that the README's events exist. All examples were run; `wifi_connect.rb` only with the simulated access points (real network: T15, owner).
 
 **Dependencies:** T15
 **Files likely touched:** `README.md`, `examples/*.rb`, YARD comments in `lib/**`, `.yardopts`

@@ -28,6 +28,9 @@ class SmokeTest < NetworkManager::IntegrationTest
   end
 
   def test_simulated_access_points_are_visible
+    down = %w[nmrb-ap0 nmrb-ap1 nmrb-ap2].reject { |ap| File.read("/sys/class/net/#{ap}/operstate").strip == "up" }
+    assert_empty down, "simulated AP radios are down (this happens after a suspend); " \
+      "re-run: sudo bin/teardown-integration && sudo bin/setup-integration"
     ssids = []
     deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 20
     loop do

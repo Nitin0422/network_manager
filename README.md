@@ -4,7 +4,8 @@ Idiomatic Ruby interface to Linux [NetworkManager](https://networkmanager.dev) o
 its D-Bus API: inspect devices, manage connection profiles, join Wi-Fi networks and
 react to network changes. Pure Ruby; it doesn't call `nmcli`.
 
-> **Status:** under development, not yet released.
+> **Version 0.9:** complete, but the API may still change before 1.0. See the
+> [changelog](CHANGELOG.md).
 
 ```ruby
 require "network_manager"
@@ -31,15 +32,13 @@ nm.on(:connectivity_changed) { |state| puts state }
 
 ## Installation
 
-Requirements: Linux, NetworkManager 1.30 or later, Ruby 3.2 or later.
+Requirements: Linux, NetworkManager 1.30 or later (tested with 1.46), Ruby 3.2 or later.
 
-Once the gem is released, add it to your Gemfile:
+Add the gem to your Gemfile, or run `gem install network_manager`:
 
 ```ruby
-gem "network_manager"
+gem "network_manager", "~> 0.9.0"
 ```
-
-Until then, use a checkout: `gem "network_manager", path: "..."`.
 
 ## Inspect the network
 
@@ -270,7 +269,8 @@ Run them from a checkout with `bundle exec ruby -Ilib examples/status.rb`:
 ## Development
 
 `bundle exec rake` runs the linter and the unit tests, which need no NetworkManager.
-[docs/TESTING.md](docs/TESTING.md) describes the integration tests.
+[docs/TESTING.md](docs/TESTING.md) describes the integration tests, and
+[CONTRIBUTING.md](CONTRIBUTING.md) how to contribute.
 
 ## License
 

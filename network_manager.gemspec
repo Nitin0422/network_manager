@@ -15,10 +15,16 @@ Gem::Specification.new do |spec|
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"
 
-  # TODO(T17): set homepage, source_code_uri, changelog_uri, documentation_uri once the GitHub repo exists.
-  spec.metadata["rubygems_mfa_required"] = "true"
+  spec.homepage = "https://github.com/Nitin0422/network_manager"
+  spec.metadata = {
+    "source_code_uri" => "#{spec.homepage}/tree/v#{spec.version}",
+    "changelog_uri" => "#{spec.homepage}/blob/main/CHANGELOG.md",
+    "bug_tracker_uri" => "#{spec.homepage}/issues",
+    "documentation_uri" => "https://rubydoc.info/gems/network_manager/#{spec.version}",
+    "rubygems_mfa_required" => "true"
+  }
 
-  spec.files = Dir["lib/**/*.rb", "LICENSE.txt", "README.md", "CHANGELOG.md"]
+  spec.files = Dir["lib/**/*.rb", "LICENSE.txt", "README.md", "CHANGELOG.md", "docs/SETTINGS.md", ".yardopts"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "ruby-dbus", "~> 0.25"

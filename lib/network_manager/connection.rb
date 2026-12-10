@@ -38,7 +38,7 @@ module NetworkManager
 
     # The profile's settings, without secrets. NetworkManager leaves out
     # properties that have their default value.
-    # @return [Hash{Symbol => Hash}] see {SettingsCodec} for the format
+    # @return [Hash{Symbol => Hash}] see {file:docs/SETTINGS.md} for the format
     def settings
       SettingsCodec.decode(call_method("GetSettings", exact: true).first)
     end

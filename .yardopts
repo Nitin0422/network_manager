@@ -1,4 +1,5 @@
 --markup markdown
 --no-private
+--hide-api private
 lib/**/*.rb
-- LICENSE.txt
+- docs/SETTINGS.md LICENSE.txt

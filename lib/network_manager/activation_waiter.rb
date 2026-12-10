@@ -40,6 +40,7 @@ module NetworkManager
       @active_states = {} # path => [state, reason]
       @device_states = {} # path => state
       @device_reasons = {} # path => reason of the latest failure or other cause
+      @rejected_secrets = {} # path => true
     end
 
     def close
@@ -48,16 +49,23 @@ module NetworkManager
 
     # @param active [ActiveConnection]
     # @param timeout [Numeric, nil] seconds; nil waits forever
+    # @param device [Device, nil] the device in use, if known
+    # @param fail_on_rejected_secrets [Boolean] NetworkManager doesn't give up
+    #   when a Wi-Fi password is wrong: it asks for another one and tries again.
+    #   With true, that counts as a failure with the reason +:no_secrets+.
     # @return [ActiveConnection] +active+
     # @raise [ActivationFailed, Timeout, DaemonUnavailable]
-    def wait(active, timeout:)
+    def wait(active, timeout:, device: nil, fail_on_rejected_secrets: false)
       deadline = now + timeout if timeout
       name = read(active, "Id") || "connection"
-      devices = read(active, "Devices") || []
+      devices = device ? [device.path] : (read(active, "Devices") || [])
       state = Enums.symbol(Enums::ACTIVE_CONNECTION_STATE, read(active, "State") || 4)
 
       until state == :activated
         fail_activation(active, name, devices) if state == :deactivated
+        if fail_on_rejected_secrets && devices.any? { |path| @rejected_secrets[path] }
+          raise ActivationFailed.new("#{name.inspect} could not be activated: the password is probably wrong", reason: :no_secrets)
+        end
         raise Timeout, timeout_message(name, timeout, devices) if deadline && now >= deadline
 
         receive(deadline)
@@ -92,7 +100,11 @@ module NetworkManager
         state, _, reason = event.params
         reason = Enums.symbol(Enums::DEVICE_STATE_REASON, reason)
         @device_states[event.path] = Enums.symbol(Enums::DEVICE_STATE, state)
-        @device_reasons[event.path] = reason unless %i[none unknown].include?(reason)
+        return if %i[none unknown].include?(reason)
+
+        @device_reasons[event.path] = reason
+        # Asking for secrets is normal at first, and then has no reason.
+        @rejected_secrets[event.path] = true if @device_states[event.path] == :need_auth
       when [Bus::DBUS_SERVICE, SignalBus::OWNER_CHANGED]
         raise DaemonUnavailable, "NetworkManager quit while activating the connection"
       end

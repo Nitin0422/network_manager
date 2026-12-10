@@ -79,6 +79,22 @@ class ActivationWaitTest < Minitest::Test
     assert_equal :login_failed, failure_reason
   end
 
+  def test_rejected_secrets
+    script([:device, 60, 0], [:device, 50, 0], [:device, 60, 8])
+    error = assert_raises(NetworkManager::ActivationFailed) do
+      NetworkManager::ActivationWaiter.open(@bus) { |waiter| waiter.wait(@active, timeout: 1, fail_on_rejected_secrets: true) }
+    end
+    assert_equal :no_secrets, error.reason
+    assert_raises(NetworkManager::Timeout) { wait(timeout: 0.1) }
+  end
+
+  def test_first_request_for_secrets_is_no_failure
+    script([:device, 60, 0], [:device, 40, 0], [:active, ACTIVATED, 0])
+    NetworkManager::ActivationWaiter.open(@bus) do |waiter|
+      assert_same @active, waiter.wait(@active, timeout: 1, fail_on_rejected_secrets: true)
+    end
+  end
+
   def test_failure_without_a_device_reason
     script([:active, DEACTIVATED, 3])
     assert_equal :device_disconnected, failure_reason

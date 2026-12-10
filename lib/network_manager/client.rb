@@ -3,6 +3,14 @@
 module NetworkManager
   # Entry point to NetworkManager: the root +/org/freedesktop/NetworkManager+
   # object. Create one with {NetworkManager.connect}.
+  #
+  # Events (see {DBusObject#on}):
+  # - +:state_changed+ passes the new state, e.g. +:connected_global+ (see {#state})
+  # - +:connectivity_changed+ passes the new connectivity, e.g. +:portal+ (see {#connectivity})
+  # - +:device_added+ passes the {Device}
+  # - +:device_removed+ passes the {Device}. It equals the {Device} obtained
+  #   earlier, but don't read it: NetworkManager is dropping the object, so
+  #   reading it normally raises {NotFound}.
   class Client < DBusObject
     # D-Bus object path of the NetworkManager root object.
     PATH = "/org/freedesktop/NetworkManager"
@@ -52,6 +60,18 @@ module NetworkManager
     # @!method active_connections
     #   @return [Array<ActiveConnection>] all active connections
     dbus_property(:active_connections, "ActiveConnections") { |paths| paths.map { |path| ActiveConnection.new(bus, path) } }
+
+    dbus_event(:state_changed, "StateChanged") { |state| [Enums.symbol(Enums::STATE, state)] }
+
+    dbus_property_event(:connectivity_changed, "Connectivity") { |value| Enums.symbol(Enums::CONNECTIVITY, value) }
+
+    dbus_event(:device_added, "DeviceAdded") do |path|
+      [Device.for(bus, path)]
+    rescue NotFound
+      nil # already removed again
+    end
+
+    dbus_event(:device_removed, "DeviceRemoved") { |path| [Device.new(bus, path)] }
 
     # Connects to NetworkManager on the system bus.
     #

@@ -104,7 +104,8 @@ class ClientTest < Minitest::Test
     activation_setup
     @bus.fail_method(PATH, IFACE, "ActivateConnection", "#{IFACE}.UnknownConnection", "not compatible")
     error = assert_raises(NetworkManager::ActivationFailed) { @client.activate(@profile, device: @device) }
-    assert_equal ["not compatible", "#{IFACE}.UnknownConnection"], [error.message, error.dbus_name]
+    assert_equal ["not compatible", :no_suitable_device, "#{IFACE}.UnknownConnection"],
+      [error.message, error.reason, error.dbus_name]
   end
 
   def test_activate_without_a_suitable_device_raises_activation_failed

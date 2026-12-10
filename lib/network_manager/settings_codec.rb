@@ -29,7 +29,7 @@ module NetworkManager
 
       settings.to_h do |name, props|
         spec = setting_spec(name)
-        dbus_name = spec ? spec.dbus_name : dbus_key(name)
+        dbus_name = setting_name(name)
         raise InvalidSettings, "#{dbus_name}: expected a Hash of properties" unless props.is_a?(Hash)
 
         [dbus_name, encode_setting(spec, dbus_name, props)]
@@ -132,6 +132,16 @@ module NetworkManager
 
     def setting_spec(name)
       name.is_a?(Symbol) ? SettingsSchema::BY_RUBY_NAME[name] : SettingsSchema::BY_DBUS_NAME[name.to_s]
+    end
+
+    # @return [String] D-Bus name of a setting given by Ruby or D-Bus name
+    def setting_name(name)
+      setting_spec(name)&.dbus_name || dbus_key(name)
+    end
+
+    # @return [String] D-Bus name of a property given by Ruby or D-Bus name
+    def property_name(spec, key)
+      spec&.properties&.[](key)&.dbus_name || dbus_key(key)
     end
 
     # Symbols map dashes to underscores; Strings are used verbatim.

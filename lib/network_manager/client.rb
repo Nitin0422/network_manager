@@ -12,6 +12,9 @@ module NetworkManager
 
     dbus_interface "org.freedesktop.NetworkManager"
 
+    # Prefix of NetworkManager's polkit action names.
+    ACTION_PREFIX = "org.freedesktop.NetworkManager."
+
     # @!method version
     #   @return [String] NetworkManager daemon version, e.g. "1.46.0"
     dbus_property :version, "Version"
@@ -103,6 +106,30 @@ module NetworkManager
     # @raise [PermissionDenied] needs the polkit action +enable-disable-wifi+
     def wireless_enabled=(enabled)
       write_property("WirelessEnabled", "b", boolean!(enabled))
+    end
+
+    # What the calling process may do, according to polkit.
+    #
+    #   nm.permissions["org.freedesktop.NetworkManager.enable-disable-wifi"] # => :yes
+    #
+    # @return [Hash{String => Symbol}] polkit action => +:yes+, +:no+ or
+    #   +:auth+ (allowed after authenticating)
+    def permissions
+      call_method("GetPermissions").first.transform_values { |result| Enums.symbol(Enums::PERMISSION, result) }
+    end
+
+    # Whether polkit allows an action without authentication.
+    #
+    #   nm.permitted?(:enable_disable_wifi)
+    #   nm.permitted?("org.freedesktop.NetworkManager.network-control")
+    #
+    # @param action [Symbol, String] full action name, or the part after
+    #   "org.freedesktop.NetworkManager." (underscores allowed for dashes)
+    # @return [Boolean]
+    def permitted?(action)
+      name = action.to_s
+      name = ACTION_PREFIX + name.tr("_", "-") unless name.start_with?(ACTION_PREFIX)
+      permissions[name] == :yes
     end
 
     # Closes the D-Bus connection. The client and the objects obtained from it

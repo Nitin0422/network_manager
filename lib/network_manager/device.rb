@@ -73,13 +73,13 @@ module NetworkManager
     #   for a moment: NetworkManager publishes IP configuration shortly (up to a
     #   few hundred ms) after the device reports +:activated+.
     def ip4_config
-      ip_config("Ip4Config", IPConfig::IPv4)
+      IPConfig::IPv4.at(bus, read_property("Ip4Config"))
     end
 
     # @return [IPConfig::IPv6, nil] current IPv6 configuration, or nil when the
     #   device has no IPv6 address (see {#ip4_config} about timing)
     def ip6_config
-      ip_config("Ip6Config", IPConfig::IPv6)
+      IPConfig::IPv6.at(bus, read_property("Ip6Config"))
     end
 
     # Disconnects the device and blocks it from autoconnecting until a
@@ -109,14 +109,6 @@ module NetworkManager
     end
 
     private
-
-    def ip_config(property, klass)
-      config_path = read_property(property)
-      return nil if config_path == "/"
-
-      config = klass.new(bus, config_path)
-      config.addresses.empty? ? nil : config
-    end
 
     def boolean!(value)
       return value if value == true || value == false

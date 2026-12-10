@@ -6,6 +6,16 @@ module NetworkManager
   # The IP configuration currently applied to a device ({Device#ip4_config},
   # {Device#ip6_config}).
   class IPConfig < DBusObject
+    # @param bus [Bus]
+    # @param path [String] object path of the configuration; "/" means none
+    # @return [IPConfig, nil] nil when there is no configuration or it has no addresses
+    def self.at(bus, path)
+      return nil if path == "/"
+
+      config = new(bus, path)
+      config unless config.addresses.empty?
+    end
+
     # @!method gateway
     #   @return [String, nil] the default gateway, if any
     dbus_property(:gateway, "Gateway") { |value| value unless value.to_s.empty? }

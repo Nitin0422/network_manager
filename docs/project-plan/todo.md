@@ -262,19 +262,21 @@ kept live while the loop runs.
 **Files likely touched:** `lib/network_manager/event_loop.rb`, `lib/network_manager/client.rb`, `test/event_loop_test.rb`, `test/integration/event_loop_integration_test.rb`
 **Scope:** M
 
-### - [ ] Task 12: Subscriptions API and event types — 6 h
+### - [x] Task 12: Subscriptions API and event types — 6 h
 
 **Description:** An idiomatic `on(:event) { … }` API across the domain objects, built
 on NM signals and `PropertiesChanged`.
 
 **Acceptance criteria:**
-- [ ] Events: `client.on(:state_changed)`, `:device_added`, `:device_removed`, `:connectivity_changed`; `device.on(:state_changed) { |new, old, reason| }`; `settings.on(:connection_added | :connection_removed)`; `connection.on(:updated)`; `active.on(:state_changed)`; generic `obj.on(:properties_changed)`
-- [ ] `on` returns a `Subscription` with `#cancel`; an unknown event name raises `ArgumentError`
-- [ ] Callback arguments are domain objects or symbols, not raw D-Bus values
+- [x] Events: `client.on(:state_changed)`, `:device_added`, `:device_removed`, `:connectivity_changed`; `device.on(:state_changed) { |new, old, reason| }`; `settings.on(:connection_added | :connection_removed)`; `connection.on(:updated)`; `active.on(:state_changed)`; generic `obj.on(:properties_changed)`
+- [x] `on` returns a `Subscription` with `#cancel`; an unknown event name raises `ArgumentError`
+- [x] Callback arguments are domain objects or symbols, not raw D-Bus values
 
 **Verification:**
-- [ ] Unit tests for each event mapping
-- [ ] Integration: subscribe, then use `nmcli` to change state on `nmrb-dummy0` and add/delete a test profile → expected callbacks fire within 2 s
+- [x] Unit tests for each event mapping
+- [x] Integration: subscribe, then use `nmcli` to change state on `nmrb-dummy0` and add/delete a test profile → expected callbacks fire within 2 s
+
+**Outcome:** Events are declared per class with `dbus_event`. `:properties_changed` passes the names of the changed readers (e.g. `[:state, :managed?]`), not raw values. Active connections pass NetworkManager's own reason (`Enums::ACTIVE_CONNECTION_STATE_REASON`), which T13 needs. Devices compare equal by path whatever their subclass, so the device in `:device_removed` matches the one obtained earlier; removed objects should not be read. A device that is gone before `:device_added` is handled is skipped.
 
 **Dependencies:** T11
 **Files likely touched:** `lib/network_manager/subscription.rb`, `lib/network_manager/dbus_object.rb`, `lib/network_manager/{client,device,settings,active_connection}.rb`, `test/subscription_test.rb`, `test/integration/events_integration_test.rb`

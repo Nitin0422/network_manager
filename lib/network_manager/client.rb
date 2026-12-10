@@ -121,29 +121,35 @@ module NetworkManager
       Settings.new(bus)
     end
 
-    # Activates a saved profile. Returns as soon as NetworkManager accepts the
-    # request; the connection is then +:activating+ and may still fail, so
-    # check {ActiveConnection#state}.
+    # Activates a saved profile. By default this returns as soon as
+    # NetworkManager accepts the request; the connection is then +:activating+
+    # and may still fail. With +wait: true+ it returns when the connection is up
+    # and its IP configuration can be read.
     #
     # If the profile is already active on the device, it is activated again.
     #
     #   active = nm.activate(nm.settings.find(id: "office"), device: nm.device("eth0"))
     #   active.state # => :activating
     #
+    #   nm.activate(profile, wait: true).ip4_config.addresses # => ["10.0.0.5/24"]
+    #
     # @param connection [Connection]
     # @param device [Device, nil] nil lets NetworkManager choose a suitable device
+    # @param wait [Boolean] wait for the result
+    # @param timeout [Numeric, nil] how long to wait, in seconds; nil waits forever
     # @return [ActiveConnection]
-    # @raise [ActivationFailed] the profile doesn't fit the device, or no device suits it
+    # @raise [ActivationFailed] no device suits the profile, or the given one
+    #   doesn't (reason +:no_suitable_device+); with +wait: true+ also when the
+    #   activation fails later (see {ActiveConnection#wait_until_activated})
+    # @raise [Timeout] only with +wait: true+. NetworkManager is still trying.
     # @raise [NotFound] the profile or the device doesn't exist any more
     # @raise [PermissionDenied]
-    def activate(connection, device: nil)
-      path, = call_method("ActivateConnection", "ooo", connection.path, device&.path || "/", "/")
-      ActiveConnection.new(bus, path)
-    rescue NotFound => e
-      # NetworkManager answers "unknown connection/device" for incompatible ones too.
-      raise unless [connection, device].compact.all? { |object| exists?(object) }
+    def activate(connection, device: nil, wait: false, timeout: 30)
+      return request_activation(connection, device) unless wait
 
-      raise ActivationFailed.new(e.message, dbus_name: e.dbus_name)
+      ActivationWaiter.open(bus) do |waiter|
+        waiter.wait(request_activation(connection, device), timeout: timeout)
+      end
     end
 
     # Deactivates an active connection.
@@ -267,6 +273,16 @@ module NetworkManager
     end
 
     private
+
+    def request_activation(connection, device)
+      path, = call_method("ActivateConnection", "ooo", connection.path, device&.path || "/", "/")
+      ActiveConnection.new(bus, path)
+    rescue NotFound => e
+      # NetworkManager answers "unknown connection/device" for incompatible ones too.
+      raise unless [connection, device].compact.all? { |object| exists?(object) }
+
+      raise ActivationFailed.new(e.message, reason: :no_suitable_device, dbus_name: e.dbus_name)
+    end
 
     def exists?(object)
       bus.get_all_properties(object.path, object.dbus_interface)

@@ -23,7 +23,7 @@ module NetworkManager
 
     # @param property_cache [PropertyCache]
     # @param connect [#call] returns a connected signal source (see {SignalBus})
-    def initialize(property_cache, connect: -> { SignalBus.new })
+    def initialize(property_cache, connect:)
       @cache = property_cache
       @connect = connect
       @mutex = Mutex.new

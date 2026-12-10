@@ -63,6 +63,19 @@ class FakeBus
     nil
   end
 
+  # Opens a connection of its own, e.g. for waiting; #signals is the event loop's.
+  # #before_wait runs when it opens, to emit events that arrive during a wait.
+  attr_accessor :before_wait
+
+  def open_signals
+    FakeSignalBus.new.open.tap do |signals|
+      @opened_signals = signals
+      before_wait&.call(signals)
+    end
+  end
+
+  attr_reader :opened_signals
+
   def name_has_owner?(name)
     @owners.include?(name)
   end

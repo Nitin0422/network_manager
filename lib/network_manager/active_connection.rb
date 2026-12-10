@@ -61,15 +61,21 @@ module NetworkManager
       :deactivated
     end
 
-    # Why the connection's device is in its current state. NetworkManager has
-    # no such property for the connection itself; its own reason is only passed
-    # to the +:state_changed+ event.
-    # @return [Symbol, Integer, nil] see {Enums::DEVICE_STATE_REASON}; nil when
-    #   the connection has no device (any more)
-    def state_reason
-      devices.first&.state_reason
-    rescue NotFound
-      nil
+    # Waits until the connection is up and its IP configuration can be read.
+    # Works whether or not the event loop is running, also in event callbacks
+    # (other callbacks have to wait meanwhile).
+    #
+    # The reason of a failure is only known if it happens during the wait. To
+    # be sure not to miss it, use {Client#activate} with +wait: true+.
+    #
+    # @param timeout [Numeric, nil] seconds; nil waits forever
+    # @return [self]
+    # @raise [ActivationFailed] with a reason, e.g. +:no_secrets+ or
+    #   +:ip_config_unavailable+ (see {Enums::DEVICE_STATE_REASON} and
+    #   {Enums::ACTIVE_CONNECTION_STATE_REASON})
+    # @raise [Timeout] NetworkManager is still trying; call {#deactivate} to give up
+    def wait_until_activated(timeout: 30)
+      ActivationWaiter.open(bus) { |waiter| waiter.wait(self, timeout: timeout) }
     end
 
     # Deactivates the connection. Returns before NetworkManager has finished;

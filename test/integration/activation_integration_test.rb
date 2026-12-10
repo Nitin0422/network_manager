@@ -34,7 +34,7 @@ class ActivationIntegrationTest < NetworkManager::IntegrationTest
     assert wait_for { active.state == :activated }, "connection was not activated"
     assert_equal [PROFILE, profile.uuid, :ethernet], [active.id, active.uuid, active.type]
     assert_equal [profile, [@veth]], [active.connection, active.devices]
-    assert_equal [false, false, :none], [active.default?, active.vpn?, active.state_reason]
+    assert_equal [false, false], [active.default?, active.vpn?]
     assert_includes @nm.active_connections, active
     assert_equal active, @veth.active_connection
     assert wait_for { active.ip4_config }, "IPv4 config did not appear"

@@ -49,7 +49,7 @@ module NetworkManager
       @connection.message_queue.singleton_class.prepend(RawCapture) if @connection.respond_to?(:message_queue)
       @lock = FairLock.new
       @property_cache = PropertyCache.new
-      @event_loop = EventLoop.new(@property_cache)
+      @event_loop = EventLoop.new(@property_cache, connect: method(:open_signals))
     end
 
     # Calls a D-Bus method and returns its out parameters.
@@ -99,6 +99,14 @@ module NetworkManager
     # @return [Boolean] whether a process currently owns +name+
     def name_has_owner?(name)
       call(DBUS_PATH, DBUS_SERVICE, "NameHasOwner", "s", name, destination: DBUS_SERVICE).first
+    end
+
+    # Opens another connection, which receives NetworkManager's signals. The
+    # caller has to close it.
+    # @return [SignalBus]
+    # @raise [DaemonUnavailable]
+    def open_signals
+      SignalBus.new
     end
 
     # Closes the connection. The bus can't be used afterwards.

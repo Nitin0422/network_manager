@@ -33,7 +33,6 @@ class ActiveConnectionTest < Minitest::Test
   def test_state_is_deactivated_once_the_object_is_gone
     gone = NetworkManager::ActiveConnection.new(@bus, "/gone")
     assert_equal :deactivated, gone.state
-    assert_nil gone.state_reason
     assert_raises(NetworkManager::NotFound) { gone.id }
   end
 
@@ -49,14 +48,10 @@ class ActiveConnectionTest < Minitest::Test
     assert_nil @active.connection
   end
 
-  def test_devices_and_state_reason
-    @bus.add_object("/dev/1", NetworkManager::Device.dbus_interface, "DeviceType" => 1, "StateReason" => [120, 7])
+  def test_devices
+    @bus.add_object("/dev/1", NetworkManager::Device.dbus_interface, "DeviceType" => 1)
     @bus.change_silently(PATH, IFACE, "Devices", ["/dev/1"])
     assert_equal [NetworkManager::Device::Wired.new(@bus, "/dev/1")], @active.devices
-    assert_equal :no_secrets, @active.state_reason
-
-    @bus.change_silently(PATH, IFACE, "Devices", [])
-    assert_nil @active.state_reason
   end
 
   def test_ip_configs

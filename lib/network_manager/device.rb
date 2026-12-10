@@ -4,6 +4,10 @@ module NetworkManager
   # A network interface known to NetworkManager. {Client#devices} returns
   # the matching subclass for each device: {Device::Wired} (Ethernet, veth),
   # {Device::Wireless} (Wi-Fi) or {Device::Generic} (everything else).
+  #
+  # Events (see {DBusObject#on}):
+  # - +:state_changed+ passes the new state, the old state and the reason, e.g.
+  #   +:activated, :secondaries, :none+ (see {#state} and {#state_reason})
   class Device < DBusObject
     dbus_interface "org.freedesktop.NetworkManager.Device"
 
@@ -56,6 +60,11 @@ module NetworkManager
     #   @return [Array<Connection>] saved profiles that could be activated on this device
     dbus_property(:available_connections, "AvailableConnections") { |paths| paths.map { |path| Connection.new(bus, path) } }
 
+    dbus_event(:state_changed, "StateChanged") do |new, old, reason|
+      [Enums.symbol(Enums::DEVICE_STATE, new), Enums.symbol(Enums::DEVICE_STATE, old),
+        Enums.symbol(Enums::DEVICE_STATE_REASON, reason)]
+    end
+
     # Maps device types to proxy classes; filled in by the subclasses.
     CLASS_BY_TYPE = {}
 
@@ -99,6 +108,19 @@ module NetworkManager
     # @param value [Boolean] allow automatic activation on this device
     def autoconnect=(value)
       write_property("Autoconnect", "b", boolean!(value))
+    end
+
+    # Devices are equal when they use the same bus and point to the same object
+    # path, also if only one of them has its specific class (a removed device's
+    # type is not known any more).
+    def ==(other)
+      other.is_a?(Device) && other.bus.equal?(bus) && other.path == path
+    end
+    alias_method :eql?, :==
+
+    # @return [Integer] consistent with {#==}
+    def hash
+      [Device, path].hash
     end
 
     # @return [String]

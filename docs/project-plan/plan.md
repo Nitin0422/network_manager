@@ -54,7 +54,7 @@ Greenfield project: no existing code. Built and maintained by one developer.
   via `NM_DESTRUCTIVE=1` and restore the original state.
 - A5 Changes made outside the gem (`nmcli`, GUI) are reflected via D-Bus signals /
   `PropertiesChanged`.
-- A6 First release is **1.0.0** (semver from then on).
+- A6 First release is **0.9.0**, for feedback before 1.0.0 (decided 2026-12-10; was 1.0.0).
 - A7 Runtime dependency is `ruby-dbus` only; no Rails / ActiveSupport.
 
 ### 3.3 Non-functional requirements

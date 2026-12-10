@@ -355,7 +355,7 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 ### Checkpoint M4: after Tasks 14–15
 - [ ] All tests pass (including destructive tests, run once)
 - [ ] All four v1 feature areas work end to end
-- [ ] Decide open question Q1 (1.0.0 vs 0.9.x)
+- [x] Decide open question Q1 (1.0.0 vs 0.9.x): **0.9.0** (2026-12-10)
 
 ---
 
@@ -385,13 +385,15 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 **Description:** Final checks and a manual release of the gem to RubyGems.
 
 **Acceptance criteria:**
-- [ ] `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/RELEASING.md` (manual checklist) written; gemspec metadata (homepage, source, changelog, docs URIs) set
+- [x] `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/RELEASING.md` (manual checklist) written; gemspec metadata (homepage, source, changelog, docs URIs) set
 - [ ] Pre-release checklist passes: lint, unit tests, integration tests, unit tests on Ruby 3.2 (container), `gem build`, install of the built gem into a clean environment
 - [ ] Version tagged and pushed to GitHub; `rake release` publishes to RubyGems
 
 **Verification:**
 - [ ] `gem install network_manager` in a fresh environment, then `examples/status.rb` runs
 - [ ] The gem page on rubygems.org shows correct metadata
+
+**Progress:** Version 0.9.0 prepared. Unit and integration tests pass on Ruby 3.2.2 (rbenv instead of a container) and 3.4.2, and the built gem installs and runs in an empty environment on both. Still open (owner): destructive tests, a real Wi-Fi network, and publishing with `docs/RELEASING.md`.
 
 **Dependencies:** T16
 **Files likely touched:** `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/RELEASING.md`, `network_manager.gemspec`, `lib/network_manager/version.rb`

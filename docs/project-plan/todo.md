@@ -380,20 +380,20 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 **Files likely touched:** `README.md`, `examples/*.rb`, YARD comments in `lib/**`, `.yardopts`
 **Scope:** M (doc comments are spread across files but mechanical)
 
-### - [ ] Task 17: Release preparation and publish — 4 h
+### - [x] Task 17: Release preparation and publish — 4 h
 
 **Description:** Final checks and a manual release of the gem to RubyGems.
 
 **Acceptance criteria:**
 - [x] `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/RELEASING.md` (manual checklist) written; gemspec metadata (homepage, source, changelog, docs URIs) set
 - [x] Pre-release checklist passes: lint, unit tests, integration tests, unit tests on Ruby 3.2 (container), `gem build`, install of the built gem into a clean environment
-- [ ] Version tagged and pushed to GitHub; `rake release` publishes to RubyGems
+- [x] Version tagged and pushed to GitHub; `rake release` publishes to RubyGems
 
 **Verification:**
-- [ ] `gem install network_manager` in a fresh environment, then `examples/status.rb` runs
-- [ ] The gem page on rubygems.org shows correct metadata
+- [x] `gem install network_manager` in a fresh environment, then `examples/status.rb` runs
+- [x] The gem page on rubygems.org shows correct metadata
 
-**Progress:** Version 0.9.0 prepared. Unit and integration tests pass on Ruby 3.2.2 (rbenv instead of a container) and 3.4.2, and the built gem installs and runs in an empty environment on both. The owner ran the destructive tests (both toggle tests passed) and joined a real Wi-Fi network on 2026-12-10. 12 other tests failed in that run because the simulated access points were down after a suspend; the suite without the toggle tests passed afterwards with no code changes. Still open (owner): publishing with `docs/RELEASING.md`.
+**Outcome:** Version 0.9.0 released. Unit and integration tests pass on Ruby 3.2.2 (rbenv instead of a container) and 3.4.2, and the built gem installs and runs in an empty environment on both. The owner ran the destructive tests (both toggle tests passed) and joined a real Wi-Fi network on 2026-12-10. 12 other tests failed in that run because the simulated access points were down after a suspend; the suite without the toggle tests passed afterwards with no code changes. Published as 0.9.0 on 2026-12-10; installing it from rubygems.org works on Ruby 3.2.2 and 3.4.2.
 
 **Dependencies:** T16
 **Files likely touched:** `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/RELEASING.md`, `network_manager.gemspec`, `lib/network_manager/version.rb`
@@ -401,8 +401,8 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 
 ### Checkpoint M5: Complete
 - [ ] All acceptance criteria met
-- [ ] Gem published; GitHub repository public with README
-- [ ] Deferred items recorded as GitHub issues (CI, enterprise Wi-Fi, VPN, secret agent, CLI, …)
+- [x] Gem published; GitHub repository public with README
+- [x] Deferred items recorded as GitHub issues (CI, enterprise Wi-Fi, VPN, secret agent, CLI, …)
 
 ---
 

@@ -141,13 +141,13 @@ daemon-level information and controls.
 
 **Verification:**
 - [x] Unit tests for each reader and for permission-denied handling
-- [ ] `NM_DESTRUCTIVE=1 bundle exec rake test:integration`: toggle the Wi-Fi radio off and on, and confirm it is restored (tests written; **not yet run**, deferred by owner)
+- [x] `NM_DESTRUCTIVE=1 bundle exec rake test:integration`: toggle the Wi-Fi radio off and on, and confirm it is restored (passed, run by owner 2026-12-10)
 
 **Dependencies:** T4
 **Files likely touched:** `lib/network_manager/client.rb`, `lib/network_manager/enums.rb`, `test/client_test.rb`, `test/integration/client_integration_test.rb`
 **Scope:** M
 
-**Outcome:** Added `permitted?`, `connectivity_check_enabled?` and a minimal `ActiveConnection` (T10 extends it). `PermissionDenied` messages point to the README "Permissions" section. Destructive Wi-Fi and networking toggle tests are written but not run yet.
+**Outcome:** Added `permitted?`, `connectivity_check_enabled?` and a minimal `ActiveConnection` (T10 extends it). `PermissionDenied` messages point to the README "Permissions" section. Destructive Wi-Fi and networking toggle tests were first run on 2026-12-10, and passed.
 
 ### - [x] Task 7: Devices and IP configuration — 7 h
 
@@ -344,7 +344,7 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 **Verification:**
 - [x] Unit tests for profile matching and creation parameters
 - [x] Integration (hwsim + hostapd): join open, WPA2 and WPA3 test APs; wrong-password case; disconnect
-- [ ] Manual check: join a real network on `wlo1` using `examples/wifi_connect.rb` (owner)
+- [x] Manual check: join a real network on `wlo1` using `examples/wifi_connect.rb` (owner, 2026-12-10)
 
 **Outcome:** NetworkManager never fails on a wrong WPA2 password (it asks for another one), and reports `:ssid_not_found` for a wrong WPA3 password. `connect` recognises both and raises `ActivationFailed` with `:no_secrets`. On failure a new profile is deleted and a saved one gets its old password back. A password for an open network is refused, since it may be an imitation. Saved profiles come from the device's `available_connections`. Also `timeout:`, and extra settings for new profiles. `:enterprise` and `:wep` need a saved profile.
 
@@ -353,8 +353,8 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 **Scope:** M
 
 ### Checkpoint M4: after Tasks 14–15
-- [ ] All tests pass (including destructive tests, run once)
-- [ ] All four v1 feature areas work end to end
+- [x] All tests pass (including destructive tests, run once; in two runs, see T17)
+- [x] All four v1 feature areas work end to end
 - [x] Decide open question Q1 (1.0.0 vs 0.9.x): **0.9.0** (2026-12-10)
 
 ---
@@ -386,14 +386,14 @@ ones through `AddAndActivateConnection`, and reports failures clearly.
 
 **Acceptance criteria:**
 - [x] `CHANGELOG.md`, `CONTRIBUTING.md` and `docs/RELEASING.md` (manual checklist) written; gemspec metadata (homepage, source, changelog, docs URIs) set
-- [ ] Pre-release checklist passes: lint, unit tests, integration tests, unit tests on Ruby 3.2 (container), `gem build`, install of the built gem into a clean environment
+- [x] Pre-release checklist passes: lint, unit tests, integration tests, unit tests on Ruby 3.2 (container), `gem build`, install of the built gem into a clean environment
 - [ ] Version tagged and pushed to GitHub; `rake release` publishes to RubyGems
 
 **Verification:**
 - [ ] `gem install network_manager` in a fresh environment, then `examples/status.rb` runs
 - [ ] The gem page on rubygems.org shows correct metadata
 
-**Progress:** Version 0.9.0 prepared. Unit and integration tests pass on Ruby 3.2.2 (rbenv instead of a container) and 3.4.2, and the built gem installs and runs in an empty environment on both. Still open (owner): destructive tests, a real Wi-Fi network, and publishing with `docs/RELEASING.md`.
+**Progress:** Version 0.9.0 prepared. Unit and integration tests pass on Ruby 3.2.2 (rbenv instead of a container) and 3.4.2, and the built gem installs and runs in an empty environment on both. The owner ran the destructive tests (both toggle tests passed) and joined a real Wi-Fi network on 2026-12-10. 12 other tests failed in that run because the simulated access points were down after a suspend; the suite without the toggle tests passed afterwards with no code changes. Still open (owner): publishing with `docs/RELEASING.md`.
 
 **Dependencies:** T16
 **Files likely touched:** `CHANGELOG.md`, `CONTRIBUTING.md`, `docs/RELEASING.md`, `network_manager.gemspec`, `lib/network_manager/version.rb`

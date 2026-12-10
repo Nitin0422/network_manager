@@ -6,8 +6,25 @@ class ClientTest < Minitest::Test
   PATH = NetworkManager::Client::PATH
   IFACE = "org.freedesktop.NetworkManager"
 
+  ROOT = {
+    "Version" => "1.46.0",
+    "State" => 70,
+    "Connectivity" => 4,
+    "ConnectivityCheckEnabled" => true,
+    "NetworkingEnabled" => true,
+    "WirelessEnabled" => true,
+    "WirelessHardwareEnabled" => true,
+    "PrimaryConnection" => "/org/freedesktop/NetworkManager/ActiveConnection/2",
+    "ActiveConnections" => %w[/org/freedesktop/NetworkManager/ActiveConnection/2 /org/freedesktop/NetworkManager/ActiveConnection/3]
+  }.freeze
+
   def bus_with_version(version, owners: [FakeBus::SERVICE])
     FakeBus.new(owners: owners).add_object(PATH, IFACE, "Version" => version)
+  end
+
+  def client(overrides = {})
+    @bus = FakeBus.new.add_object(PATH, IFACE, ROOT.merge(overrides))
+    NetworkManager::Client.connect(bus: @bus)
   end
 
   def test_connect_returns_client
@@ -59,5 +76,104 @@ class ClientTest < Minitest::Test
     bus = bus_with_version("1.46.0")
     NetworkManager::Client.connect(bus: bus).close
     assert_predicate bus, :closed?
+  end
+
+  def test_state_and_connectivity_as_symbols
+    nm = client
+    assert_equal :connected_global, nm.state
+    assert_equal :full, nm.connectivity
+  end
+
+  def test_unknown_state_is_returned_raw
+    assert_equal 99, client("State" => 99).state
+  end
+
+  def test_boolean_flags
+    nm = client("WirelessHardwareEnabled" => false)
+    assert_predicate nm, :networking_enabled?
+    assert_predicate nm, :wireless_enabled?
+    refute_predicate nm, :wireless_hardware_enabled?
+    assert_predicate nm, :connectivity_check_enabled?
+  end
+
+  def test_primary_and_active_connections_are_proxies
+    nm = client
+    assert_equal NetworkManager::ActiveConnection.new(@bus, ROOT["PrimaryConnection"]), nm.primary_connection
+    assert_equal ROOT["ActiveConnections"], nm.active_connections.map(&:path)
+    assert(nm.active_connections.all?(NetworkManager::ActiveConnection))
+  end
+
+  def test_no_primary_connection_is_nil
+    assert_nil client("PrimaryConnection" => "/").primary_connection
+  end
+
+  def test_check_connectivity_calls_daemon
+    nm = client
+    @bus.on_method(PATH, IFACE, "CheckConnectivity") { [2] }
+    assert_equal :portal, nm.check_connectivity
+  end
+
+  def test_disabling_networking_calls_enable
+    nm = client
+    enabled = []
+    @bus.on_method(PATH, IFACE, "Enable") { |value|
+      enabled << value
+      []
+    }
+    nm.networking_enabled = false
+    assert_equal [false], enabled
+    assert_equal [:call, PATH, IFACE, "Enable", "b", false], @bus.calls.last
+  end
+
+  def test_setting_networking_to_current_value_is_a_noop
+    nm = client
+    @bus.fail_method(PATH, IFACE, "Enable", "org.freedesktop.NetworkManager.AlreadyEnabledOrDisabled")
+    nm.networking_enabled = true
+    assert_empty @bus.calls_of(:call)
+  end
+
+  def test_concurrent_change_to_requested_value_is_ignored
+    nm = client
+    @bus.fail_method(PATH, IFACE, "Enable", "org.freedesktop.NetworkManager.AlreadyEnabledOrDisabled")
+    nm.networking_enabled = false # no error
+  end
+
+  def test_wireless_enabled_writes_property
+    nm = client
+    nm.wireless_enabled = false
+    assert_equal [:set, PATH, IFACE, "WirelessEnabled", "b", false], @bus.calls.last
+    refute_predicate nm, :wireless_enabled?
+  end
+
+  def test_setters_reject_non_booleans
+    nm = client
+    assert_raises(ArgumentError) { nm.wireless_enabled = "off" }
+    assert_raises(ArgumentError) { nm.networking_enabled = nil }
+  end
+
+  def test_permission_denied_is_raised_with_hint
+    nm = client
+    @bus.fail_method(PATH, IFACE, "Enable", "org.freedesktop.NetworkManager.PermissionDenied", "Not authorized to enable/disable networking")
+    error = assert_raises(NetworkManager::PermissionDenied) { nm.networking_enabled = false }
+    assert_match(/Not authorized/, error.message)
+    assert_match(/Permissions" section of the network_manager README/, error.message)
+  end
+
+  def test_permissions_as_symbols
+    nm = client
+    @bus.on_method(PATH, IFACE, "GetPermissions") do
+      [{"org.freedesktop.NetworkManager.enable-disable-wifi" => "yes",
+        "org.freedesktop.NetworkManager.sleep-wake" => "no",
+        "org.freedesktop.NetworkManager.reload" => "auth"}]
+    end
+    assert_equal({"org.freedesktop.NetworkManager.enable-disable-wifi" => :yes,
+                  "org.freedesktop.NetworkManager.sleep-wake" => :no,
+                  "org.freedesktop.NetworkManager.reload" => :auth}, nm.permissions)
+    assert nm.permitted?(:enable_disable_wifi)
+    assert nm.permitted?("org.freedesktop.NetworkManager.enable-disable-wifi")
+    assert nm.permitted?("enable-disable-wifi")
+    refute nm.permitted?(:sleep_wake)
+    refute nm.permitted?(:reload), ":auth is not permitted without authentication"
+    refute nm.permitted?(:no_such_action)
   end
 end

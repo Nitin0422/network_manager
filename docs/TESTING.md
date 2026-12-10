@@ -58,6 +58,10 @@ setup fails partway, it rolls back on its own.
 Without the harness, the integration suite skips with a message telling you to
 run setup.
 
+**After a suspend or resume,** the simulated radios come back down and `hostapd`
+stops serving them. The smoke test reports this. Rebuild the harness with
+`sudo bin/teardown-integration && sudo bin/setup-integration`.
+
 ## Safety rules for integration tests
 
 1. **Throwaway devices only.** Use the `nmrb-*` devices (constants in

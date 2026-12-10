@@ -121,6 +121,11 @@ module NetworkManager
       Settings.new(bus)
     end
 
+    # @return [Wifi] Wi-Fi networks
+    def wifi
+      Wifi.new(self)
+    end
+
     # Activates a saved profile. By default this returns as soon as
     # NetworkManager accepts the request; the connection is then +:activating+
     # and may still fail. With +wait: true+ it returns when the connection is up

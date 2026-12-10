@@ -6,6 +6,12 @@ module NetworkManager
   #
   #   nm.settings.connections.map(&:id)      # => ["Wired connection 1", "Home"]
   #   nm.settings.find(id: "Home")&.settings # => {connection: {...}, wifi: {...}, ...}
+  #
+  # Events (see {DBusObject#on}):
+  # - +:connection_added+ passes the new {Connection}
+  # - +:connection_removed+ passes the deleted {Connection}. It equals the
+  #   {Connection} obtained earlier, but don't read it: that normally raises
+  #   {NotFound}.
   class Settings < DBusObject
     # D-Bus object path of the Settings object.
     PATH = "/org/freedesktop/NetworkManager/Settings"
@@ -24,6 +30,10 @@ module NetworkManager
     # @!method hostname
     #   @return [String, nil] the machine's persistent hostname, nil when not set
     dbus_property(:hostname, "Hostname") { |name| name unless name.empty? }
+
+    dbus_event(:connection_added, "NewConnection") { |path| [Connection.new(bus, path)] }
+
+    dbus_event(:connection_removed, "ConnectionRemoved") { |path| [Connection.new(bus, path)] }
 
     # @param bus [Bus]
     def initialize(bus)

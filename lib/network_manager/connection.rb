@@ -6,6 +6,9 @@ module NetworkManager
   #
   # {#id}, {#uuid}, {#type} and {#autoconnect?} each read the whole profile
   # from D-Bus. To use several of them, call {#settings} once.
+  #
+  # Events (see {DBusObject#on}):
+  # - +:updated+ (no arguments): the profile's settings were changed
   class Connection < DBusObject
     # What NetworkManager answers when a setting has no stored secrets.
     NO_SECRETS = "org.freedesktop.NetworkManager.AgentManager.NoSecrets"
@@ -30,6 +33,8 @@ module NetworkManager
     #   @return [Array<Symbol, Integer>] e.g. +[:unsaved, :volatile]+
     #     (see {Enums::CONNECTION_FLAGS})
     dbus_property(:flags, "Flags") { |value| Enums.flags(Enums::CONNECTION_FLAGS, value) }
+
+    dbus_event :updated, "Updated"
 
     # The profile's settings, without secrets. NetworkManager leaves out
     # properties that have their default value.

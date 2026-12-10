@@ -97,3 +97,22 @@ bundle exec ruby spikes/threading.rb baseline 40          # Mutex starvation
 FAIR=1 bundle exec ruby spikes/threading.rb baseline 40
 FAIR=1 bundle exec ruby spikes/threading.rb split 150     # chosen design
 ```
+
+## Addendum: implementation (T11, 2026-12-10)
+
+The event loop (`EventLoop`, `SignalBus`) follows this decision with these changes:
+
+- **One subscription instead of many (replaces decision 3).** The signal
+  connection subscribes to every signal NetworkManager sends, before the loop
+  starts. The property cache needs most of them anyway. Subscribing in Ruby never
+  touches the connection, so no command queue is needed, and the unexplained lost
+  mid-run subscription from the spike can't occur.
+- **The signal connection only exists while the loop runs.** Otherwise unread
+  signals would pile up in the bus daemon. Events that happen while no loop is
+  running are not delivered later.
+- **Senders are checked.** Any local process may send a signal directly to our
+  connection, so only NetworkManager's current bus name is accepted.
+- **Reads bypass the cache while callbacks run**, because the thread that updates
+  the cache is busy. Cached data is dropped when an object is removed or
+  NetworkManager restarts.
+- **`stop` uses no `Mutex`**, so it works in a signal trap.

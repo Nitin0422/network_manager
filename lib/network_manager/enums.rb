@@ -80,6 +80,14 @@ module NetworkManager
     # NM80211Mode ({Device::Wireless#mode}).
     WIFI_MODE = {0 => :unknown, 1 => :adhoc, 2 => :infrastructure, 3 => :ap, 4 => :mesh}.freeze
 
+    # NMSettingsConnectionFlags, by bit ({Connection#flags}).
+    CONNECTION_FLAGS = {
+      0x1 => :unsaved,
+      0x2 => :nm_generated,
+      0x4 => :volatile,
+      0x8 => :external
+    }.freeze
+
     # Results of GetPermissions ({Client#permissions}).
     PERMISSION = {
       "yes" => :yes,
@@ -94,6 +102,14 @@ module NetworkManager
     # @return [Symbol, Integer, String] the symbol, or +value+ itself if unknown
     def symbol(table, value)
       table.fetch(value, value)
+    end
+
+    # @param table [Hash{Integer => Symbol}] a table of single-bit flags
+    # @param value [Integer] raw bit field from D-Bus
+    # @return [Array<Symbol, Integer>] the flags that are set, lowest bit
+    #   first; unknown bits are returned as Integers
+    def flags(table, value)
+      (0...value.bit_length).map { |bit| 1 << bit }.select { |bit| value.anybits?(bit) }.map { |bit| symbol(table, bit) }
     end
   end
 end

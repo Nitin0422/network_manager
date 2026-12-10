@@ -149,19 +149,21 @@ daemon-level information and controls.
 
 **Outcome:** Added `permitted?`, `connectivity_check_enabled?` and a minimal `ActiveConnection` (T10 extends it). `PermissionDenied` messages point to the README "Permissions" section. Destructive Wi-Fi and networking toggle tests are written but not run yet.
 
-### - [ ] Task 7: Devices and IP configuration — 7 h
+### - [x] Task 7: Devices and IP configuration — 7 h
 
 **Description:** Device proxies, with type-specific subclasses and IP configuration
 objects, so users can inspect any interface and disconnect it.
 
 **Acceptance criteria:**
-- [ ] `client.devices` / `client.device("eth0")` return `Device::Wired`, `Device::Wireless` or `Device::Generic` based on `DeviceType`; each exposes `interface`, `type`, `state`, `state_reason`, `managed?`, `autoconnect?`, `hw_address`, `active_connection`, `available_connections`
-- [ ] `device.ip4_config` / `ip6_config` expose `addresses` (with prefix), `gateway`, `dns`, `routes`; `nil` when unconfigured
-- [ ] `device.disconnect` works; `managed=` and `autoconnect=` are writable
+- [x] `client.devices` / `client.device("eth0")` return `Device::Wired`, `Device::Wireless` or `Device::Generic` based on `DeviceType`; each exposes `interface`, `type`, `state`, `state_reason`, `managed?`, `autoconnect?`, `hw_address`, `active_connection`, `available_connections`
+- [x] `device.ip4_config` / `ip6_config` expose `addresses` (with prefix), `gateway`, `dns`, `routes`; `nil` when unconfigured
+- [x] `device.disconnect` works; `managed=` and `autoconnect=` are writable
 
 **Verification:**
-- [ ] Unit tests for type dispatch and enum mapping
-- [ ] Integration: on `nmrb-dummy0` with a manual IPv4 profile, `ip4_config.addresses` matches; `disconnect` changes the state to `:disconnected`
+- [x] Unit tests for type dispatch and enum mapping
+- [x] Integration: on `nmrb-dummy0` with a manual IPv4 profile, `ip4_config.addresses` matches; `disconnect` changes the state to `:disconnected`
+
+**Outcome:** Device subclasses are chosen by type (veth → Wired, dummy and loopback → Generic). Added a minimal `Connection` (`settings`, `id`, `uuid`; T8 extends it). `client.device(name)` returns nil when missing. `ip4_config`/`ip6_config` return nil when there are no addresses. NetworkManager publishes IP config ~200 ms after the state change, both ways (documented; follow-up added to T13).
 
 **Dependencies:** T6
 **Files likely touched:** `lib/network_manager/device.rb`, `lib/network_manager/device/{wired,wireless,generic}.rb`, `lib/network_manager/ip_config.rb`, `test/device_test.rb`, `test/integration/device_integration_test.rb`
@@ -279,6 +281,7 @@ meaningful reason. Wi-Fi connect and the profile examples depend on this.
 - [ ] `active.wait_until_activated(timeout: 30)` returns `self` on `:activated`; raises `ActivationFailed` with `reason` (e.g. `:no_secrets`, `:login_failed`) on deactivation, or `Timeout`
 - [ ] Works whether or not the user has started the event loop (runs a private loop if none is active)
 - [ ] `client.activate(..., wait: true)` convenience option
+- [ ] Waiting for `:activated` also waits until the device's IP config is published (NM lags ~200 ms behind the state change; found in T7)
 
 **Verification:**
 - [ ] Unit tests for the success, failure-reason and timeout paths

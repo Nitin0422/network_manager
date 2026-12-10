@@ -78,6 +78,13 @@ module NetworkManager
       super(bus, PATH)
     end
 
+    # Asks NetworkManager to re-check connectivity now and returns the result.
+    # If connectivity checking is disabled, this returns the current state.
+    # @return [Symbol, Integer] see {Enums::CONNECTIVITY}
+    def check_connectivity
+      Enums.symbol(Enums::CONNECTIVITY, call_method("CheckConnectivity").first)
+    end
+
     # Closes the D-Bus connection. The client and the objects obtained from it
     # can't be used afterwards.
     # @return [void]

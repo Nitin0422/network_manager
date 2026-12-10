@@ -311,19 +311,21 @@ meaningful reason. Wi-Fi connect and the profile examples depend on this.
 
 ## Phase 5 — Wi-Fi (16 h)
 
-### - [ ] Task 14: Wi-Fi scan and access points — 6 h
+### - [x] Task 14: Wi-Fi scan and access points — 6 h
 
 **Description:** Trigger scans and list visible networks with useful security and
 signal information.
 
 **Acceptance criteria:**
-- [ ] `wireless_device.request_scan(ssids: [])`, plus `scan(timeout: 15)`, which waits for `LastScan` to change and returns access points
-- [ ] `AccessPoint` exposes `ssid` (UTF-8 string, raw bytes available), `bssid`, `strength`, `frequency`, `band` (`:"2.4ghz"`/`:"5ghz"`/`:"6ghz"`), `security` (`:open`, `:wpa2`, `:wpa3`, `:wpa2_wpa3`, `:enterprise`, …) derived from the flags
-- [ ] `client.wifi.networks` groups access points by SSID (strongest first) across all wireless devices
+- [x] `wireless_device.request_scan(ssids: [])`, plus `scan(timeout: 15)`, which waits for `LastScan` to change and returns access points
+- [x] `AccessPoint` exposes `ssid` (UTF-8 string, raw bytes available), `bssid`, `strength`, `frequency`, `band` (`:"2.4ghz"`/`:"5ghz"`/`:"6ghz"`), `security` (`:open`, `:wpa2`, `:wpa3`, `:wpa2_wpa3`, `:enterprise`, …) derived from the flags
+- [x] `client.wifi.networks` groups access points by SSID (strongest first) across all wireless devices
 
 **Verification:**
-- [ ] Unit tests for flag → security mapping and SSID decoding (non-UTF-8 included)
-- [ ] Integration: with `hostapd` on the hwsim radio, the scan finds the `nmrb-test-ap` SSID with the right security
+- [x] Unit tests for flag → security mapping and SSID decoding (non-UTF-8 included)
+- [x] Integration: with `hostapd` on the hwsim radio, the scan finds the three `nmrb-test-*` SSIDs with the right security
+
+**Outcome:** `scan` takes about 10 s on the simulated radio. NetworkManager reports the end of a scan before it updates the access points, so `scan` waits until they settle. SSIDs that aren't UTF-8 are returned as binary strings, so `ssid.bytes` is always exact. Also `security` values `:owe`, `:wep` and `:wpa`, and `active_access_point`. `Wifi#networks` returns snapshots (`Wifi::Network`) without hidden networks, and doesn't start a scan.
 
 **Dependencies:** T7, T12
 **Files likely touched:** `lib/network_manager/access_point.rb`, `lib/network_manager/device/wireless.rb`, `lib/network_manager/wifi.rb`, `test/access_point_test.rb`, `test/integration/wifi_scan_integration_test.rb`, `test/fixtures/hostapd/*.conf`

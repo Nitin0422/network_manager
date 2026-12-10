@@ -2,7 +2,11 @@
 
 module NetworkManager
   # A connection profile that is currently active (or activating) on a device.
-  # Obtained from {Client#active_connections} and {Client#primary_connection}.
+  # Obtained from {Client#activate}, {Client#active_connections} and
+  # {Client#primary_connection}.
+  #
+  # NetworkManager removes the object soon after the connection is deactivated.
+  # From then on {#state} is +:deactivated+ and the other readers raise {NotFound}.
   class ActiveConnection < DBusObject
     dbus_interface "org.freedesktop.NetworkManager.Connection.Active"
 
@@ -15,15 +19,58 @@ module NetworkManager
     dbus_property :uuid, "Uuid"
 
     # @!method type
-    #   @return [String] the profile's connection type, e.g. "802-11-wireless"
-    dbus_property :type, "Type"
-
-    # @!method state
-    #   @return [Symbol, Integer] e.g. +:activated+ (see {Enums::ACTIVE_CONNECTION_STATE})
-    dbus_property(:state, "State") { |value| Enums.symbol(Enums::ACTIVE_CONNECTION_STATE, value) }
+    #   @return [Symbol] the profile's type, e.g. +:ethernet+, +:wifi+ (same as {Connection#type})
+    dbus_property(:type, "Type") { |value| SettingsTypes.fetch(:connection_type).decoder.call(value) }
 
     # @!method default?
     #   @return [Boolean] whether this connection owns the default IPv4 route
     dbus_property :default?, "Default"
+
+    # @!method vpn?
+    #   @return [Boolean] whether this is a VPN connection
+    dbus_property :vpn?, "Vpn"
+
+    # @!method devices
+    #   @return [Array<Device>] the devices this connection uses
+    dbus_property(:devices, "Devices") { |paths| paths.map { |path| Device.for(bus, path) } }
+
+    # @!method connection
+    #   @return [Connection, nil] the saved profile
+    dbus_property(:connection, "Connection") { |path| Connection.new(bus, path) unless path == "/" }
+
+    # @!method ip4_config
+    #   @return [IPConfig::IPv4, nil] see {Device#ip4_config}, also about timing
+    dbus_property(:ip4_config, "Ip4Config") { |path| IPConfig::IPv4.at(bus, path) }
+
+    # @!method ip6_config
+    #   @return [IPConfig::IPv6, nil] see {Device#ip4_config}, also about timing
+    dbus_property(:ip6_config, "Ip6Config") { |path| IPConfig::IPv6.at(bus, path) }
+
+    # @return [Symbol, Integer] e.g. +:activated+ (see {Enums::ACTIVE_CONNECTION_STATE})
+    def state
+      Enums.symbol(Enums::ACTIVE_CONNECTION_STATE, read_property("State"))
+    rescue NotFound
+      :deactivated
+    end
+
+    # Why the connection's device is in its current state. NetworkManager has
+    # no such property for the connection itself; it only sends the reason in a signal.
+    # @return [Symbol, Integer, nil] see {Enums::DEVICE_STATE_REASON}; nil when
+    #   the connection has no device (any more)
+    def state_reason
+      devices.first&.state_reason
+    rescue NotFound
+      nil
+    end
+
+    # Deactivates the connection. Returns before NetworkManager has finished;
+    # {#state} becomes +:deactivated+.
+    # @return [void]
+    # @raise [InvalidState] it is not active any more
+    # @raise [PermissionDenied]
+    def deactivate
+      bus.call(Client::PATH, Client.dbus_interface, "DeactivateConnection", "o", path)
+      nil
+    end
   end
 end
